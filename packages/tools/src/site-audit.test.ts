@@ -258,6 +258,12 @@ describe('site_audit', () => {
       ['http_inspect', 2],
       ['tls_inspect', 2],
       ['site_audit', 5],
+      ['email_domain_audit', 5],
+      ['dns_propagation_check', 3],
+      ['redirect_trace', 2],
+      ['robots_inspect', 2],
+      ['headers_audit', 2],
+      ['uptime_check', 2],
     ]);
     expect(createSiteAudit()).toMatchObject({
       displayName: 'Site Audit',

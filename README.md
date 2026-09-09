@@ -19,12 +19,18 @@ including the receipt. Session budgets and expiry still apply.
 
 ## Tools
 
-| Tool             | Purpose                                                             |  Price |
-| ---------------- | ------------------------------------------------------------------- | -----: |
-| **`site_audit`** | Combined DNS, TLS, HTTP, and security-header audit                  | 5 sats |
-| `dns_lookup`     | A, AAAA, CNAME, MX, TXT, NS, and SOA queries                        |  1 sat |
-| `http_inspect`   | HTTP status, redirects, headers, size, timing, and security headers | 2 sats |
-| `tls_inspect`    | TLS protocol, cipher, certificate, SANs, validity, and chain        | 2 sats |
+| Tool                    | Purpose                                                             |  Price |
+| ----------------------- | ------------------------------------------------------------------- | -----: |
+| **`site_audit`**        | Combined DNS, TLS, HTTP, and security-header audit                  | 5 sats |
+| `email_domain_audit`    | MX, SPF, DMARC, and conservative DKIM discovery                     | 5 sats |
+| `dns_propagation_check` | Compare Cloudflare, Google, and Quad9 DNS answers                   | 3 sats |
+| `redirect_trace`        | Redirect hops, loops, and HTTPS downgrades                          | 2 sats |
+| `robots_inspect`        | Parse only the origin robots.txt                                    | 2 sats |
+| `headers_audit`         | Evaluate HTTP security headers                                      | 2 sats |
+| `uptime_check`          | One-shot reachability and final endpoint TLS check                  | 2 sats |
+| `dns_lookup`            | A, AAAA, CNAME, MX, TXT, NS, and SOA queries                        |  1 sat |
+| `http_inspect`          | HTTP status, redirects, headers, size, timing, and security headers | 2 sats |
+| `tls_inspect`           | TLS protocol, cipher, certificate, SANs, validity, and chain        | 2 sats |
 
 ### Site Audit
 
@@ -221,7 +227,7 @@ Route `mcp.invokeworks.dev` to port 3000 and preserve `Authorization`, `MCP-Prot
 Using ordinary customer-facing functionality only:
 
 1. Create a LiveAuth project and obtain its public key.
-2. Register `dns_lookup`, `http_inspect`, `tls_inspect`, and `site_audit` at 1, 2, 2, and 5 sats.
+2. Keep existing registrations unchanged. Manually register/publish/activate `email_domain_audit` (5 sats), `dns_propagation_check` (3 sats), `redirect_trace` (2 sats), `robots_inspect` (2 sats), `headers_audit` (2 sats), and `uptime_check` (2 sats). See the catalog above for all ten prices.
 3. Configure budgets/rate limits and Lightning settlement in LiveAuth.
 4. Set the public key in the server environment and run an opt-in real charge/receipt test.
 
@@ -230,3 +236,47 @@ The adapter passes explicit prices, but portal values should match. See [docs/li
 ## Contributing and license
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). InvokeWorks is available under the [MIT License](LICENSE).
+
+### Focused diagnostics
+
+Site Audit remains the flagship. All tools retain validate → charge → execute billing:
+schema-invalid inputs are rejected before charging, and accepted execution failures
+remain billable with sanitized results and billing receipts.
+
+| Tool                    | Input                                              | Structured result                                                                  |
+| ----------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `email_domain_audit`    | `{ "domain": "example.com" }`                      | MX, SPF, DMARC query status/records; DKIM selectors; issues; score                 |
+| `dns_propagation_check` | `{ "hostname": "example.com", "recordType": "A" }` | Resolver statuses, normalized answers, consistent, issues                          |
+| `redirect_trace`        | `{ "url": "http://example.com" }`                  | initialUrl, finalUrl, hops with status, terminal status, schemeTransitions, issues |
+| `robots_inspect`        | `{ "target": "https://example.com" }`              | URL, status, groups (userAgents/allow/disallow/crawlDelay), sitemaps, issues       |
+| `headers_audit`         | `{ "url": "https://example.com" }`                 | Final URL/status, evaluatedHeaders, issues, score                                  |
+| `uptime_check`          | `{ "url": "https://example.com" }`                 | reachable, status, elapsedMs, finalUrl, tlsValid, certificateDaysRemaining, issues |
+
+Domain/hostname inputs must be DNS names, not URLs or IP literals. New URL inputs
+require HTTP(S), forbid credentials and known local/private literals, and undergo
+runtime DNS validation before connecting. Robots accepts a hostname or HTTP(S) URL.
+DNS record types: A (default), AAAA, CNAME, MX, TXT, NS, SOA.
+
+Email and headers scores use the existing informational heuristic: 100 minus 25 per
+critical and 5 per warning, clamped to 0–100; informational findings deduct nothing.
+Scores are not security certifications. Email queries use the exact domain, without
+organizational-domain DMARC fallback, recursive SPF expansion, or mail delivery tests.
+DKIM checks only default/google/selector1/selector2: unknown means undiscovered, not absent.
+DNS comparison samples three recursive resolvers and cannot establish worldwide propagation.
+Normalized answers are sorted, deduplicated canonical JSON strings; TXT chunks are joined
+without changing case. Resolver failure makes consistency false and is distinct from NXDOMAIN,
+empty answers, and inconsistent responses.
+
+Web requests retain public-address validation, DNS pinning, verified TLS, five-redirect
+limits, 10-second per-request timeouts, 256 KiB body limits, and sensitive-header filtering.
+Robots fetches only `/robots.txt`: redirects and sitemap contents are not fetched.
+Robots is crawler guidance, not access control. Header policy checks are conservative;
+CSP and Permissions-Policy receive presence checks, not full policy interpretation.
+COOP/CORP values are checked when present. Uptime is one-shot: reachable means an HTTP
+response was received, even for error statuses. TLS checks the final HTTPS endpoint
+with a separate verified connection; null means not checked/not applicable. Failed
+traces report the last attempted URL, which may not have been fetched.
+
+No monitoring, scheduling, alerts, persistence, historical uptime, paid APIs, or
+production registration changes are included. See [diagnostics implementation notes](docs/diagnostics.md)
+for stable issue codes and validation coverage.

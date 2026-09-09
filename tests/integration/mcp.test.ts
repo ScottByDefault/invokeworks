@@ -17,6 +17,7 @@ import {
   createHttpInspect,
   createTlsInspect,
   createSiteAudit,
+  tools as productionTools,
   type ToolDefinition,
 } from '@invokeworks/tools';
 import { createApp } from '../../apps/server/src/app.js';
@@ -31,6 +32,12 @@ describe('MCP over HTTP through LiveAuth boundary', () => {
   }));
   beforeEach(async () => {
     invoke.mockClear();
+    const newTools = productionTools.slice(4).map((tool) => ({
+      ...tool,
+      handler: async () => {
+        throw new Error('Sensitive internal DNS error');
+      },
+    }));
     const registry = [
       createDnsLookup({
         dns: {
@@ -57,6 +64,7 @@ describe('MCP over HTTP through LiveAuth boundary', () => {
           throw new Error('Fixture HTTP failure');
         },
       }),
+      ...newTools,
     ] as unknown as ToolDefinition[];
     const built = createApp(parseEnv({ NODE_ENV: 'test' }), {
       liveAuth: { invoke },
@@ -101,6 +109,12 @@ describe('MCP over HTTP through LiveAuth boundary', () => {
         'http_inspect',
         'tls_inspect',
         'site_audit',
+        'email_domain_audit',
+        'dns_propagation_check',
+        'redirect_trace',
+        'robots_inspect',
+        'headers_audit',
+        'uptime_check',
       ]);
       const result = await mcp.callTool({
         name: 'dns_lookup',
@@ -262,6 +276,12 @@ describe('MCP over HTTP through LiveAuth boundary', () => {
   it.each([
     ['dns_lookup', 1],
     ['site_audit', 5],
+    ['email_domain_audit', 5],
+    ['dns_propagation_check', 3],
+    ['redirect_trace', 2],
+    ['robots_inspect', 2],
+    ['headers_audit', 2],
+    ['uptime_check', 2],
   ] as const)(
     'preserves a billed %s failure and receipt through the real SDK and MCP',
     async (toolName, priceSats) => {
@@ -296,11 +316,16 @@ describe('MCP over HTTP through LiveAuth boundary', () => {
         const result = await mcp.callTool({
           name: toolName,
           arguments:
-            toolName === 'site_audit'
+            toolName === 'site_audit' || toolName === 'robots_inspect'
               ? { target: 'failure.example' }
-              : { hostname: 'failure.example' },
+              : toolName === 'email_domain_audit'
+                ? { domain: 'failure.example' }
+                : ['redirect_trace', 'headers_audit', 'uptime_check'].includes(toolName)
+                  ? { url: 'https://failure.example' }
+                  : { hostname: 'failure.example' },
         });
         expect(result.isError).toBe(true);
+        expect(invoke.mock.calls[0]?.[0]).toMatchObject({ toolName, priceSats });
         expect(result._meta).toMatchObject({
           requestId: 'req-integration',
           liveauth: {
@@ -318,6 +343,34 @@ describe('MCP over HTTP through LiveAuth boundary', () => {
       }
     },
   );
+  it('discovers exact new tool titles, prices, and schemas and rejects invalid input before charge', async () => {
+    const mcp = await client();
+    try {
+      const listed = await mcp.listTools();
+      for (const tool of productionTools.slice(4)) {
+        expect(listed.tools.find((t) => t.name === tool.name)).toMatchObject({
+          title: tool.displayName,
+          description: expect.stringContaining(`${tool.priceSats} sats/call`),
+          inputSchema: { type: 'object' },
+        });
+        expect((await mcp.callTool({ name: tool.name, arguments: {} })).isError).toBe(true);
+        const key =
+          tool.name === 'email_domain_audit'
+            ? 'domain'
+            : tool.name === 'dns_propagation_check'
+              ? 'hostname'
+              : tool.name === 'robots_inspect'
+                ? 'target'
+                : 'url';
+        expect(
+          (await mcp.callTool({ name: tool.name, arguments: { [key]: 'localhost' } })).isError,
+        ).toBe(true);
+      }
+      expect(invoke).not.toHaveBeenCalled();
+    } finally {
+      await mcp.close();
+    }
+  });
   it('rejects malformed JSON', async () => {
     const response = await fetch(url, {
       method: 'POST',

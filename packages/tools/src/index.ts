@@ -1,3 +1,14 @@
+export * from './email-domain-audit.js';
+export * from './dns-propagation-check.js';
+export * from './web-diagnostics.js';
+import { createEmailDomainAudit } from './email-domain-audit.js';
+import { createDnsPropagationCheck } from './dns-propagation-check.js';
+import {
+  createRedirectTrace,
+  createRobotsInspect,
+  createHeadersAudit,
+  createUptimeCheck,
+} from './web-diagnostics.js';
 export * from './types.js';
 export * from './network.js';
 export * from './dns.js';
@@ -16,6 +27,12 @@ export const tools = [
   createHttpInspect(),
   createTlsInspect(),
   createSiteAudit(),
+  createEmailDomainAudit(),
+  createDnsPropagationCheck(),
+  createRedirectTrace(),
+  createRobotsInspect(),
+  createHeadersAudit(),
+  createUptimeCheck(),
 ] as unknown as ToolDefinition[];
 export const toolCatalog = tools.map(
   ({ name, displayName, description, longDescription, priceSats, docs }) => ({

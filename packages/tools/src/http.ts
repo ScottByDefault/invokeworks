@@ -2,6 +2,7 @@ import { performance } from 'node:perf_hooks';
 import { Agent, fetch, type Dispatcher } from 'undici';
 import { z } from 'zod';
 import {
+  UnsafeDestinationError,
   parsePublicHttpUrl,
   resolvePublicHost,
   systemResolver,
@@ -29,7 +30,7 @@ interface FetchOptions {
   maxRedirections: number;
   dispatcher: Dispatcher;
 }
-type Fetcher = (
+export type Fetcher = (
   input: string,
   init: FetchOptions,
 ) => Promise<{ status: number; headers: HeadersLike; body: ReadableBody | null }>;
@@ -46,7 +47,7 @@ interface ReadableBody {
   };
 }
 
-async function drainBounded(body: ReadableBody | null): Promise<number> {
+async function drainBounded(body: ReadableBody | null, chunks?: Uint8Array[]): Promise<number> {
   if (!body) return 0;
   const reader = body.getReader();
   let total = 0;
@@ -56,6 +57,7 @@ async function drainBounded(body: ReadableBody | null): Promise<number> {
       if (done) return total;
       if (!(value instanceof Uint8Array)) throw new Error('Unexpected response body chunk');
       total += value.byteLength;
+      chunks?.push(value);
       if (total > MAX_BYTES) throw new Error(`Response exceeds ${MAX_BYTES} byte limit`);
     }
   } finally {
@@ -71,7 +73,24 @@ function safeHeaders(headers: HeadersLike): Record<string, string> {
   return out;
 }
 
-export function createHttpInspect(deps: { resolver?: AddressResolver; fetcher?: Fetcher } = {}) {
+export interface HttpDependencies {
+  resolver?: AddressResolver;
+  fetcher?: Fetcher;
+}
+export class HttpDiagnosticError extends Error {
+  constructor(
+    public code: string,
+    public finalUrl: string,
+    public redirects: Array<{ status: number; url: string }>,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+export function createHttpInspect(
+  deps: HttpDependencies = {},
+  options: { text?: boolean; followRedirects?: boolean; diagnostics?: boolean } = {},
+) {
   const resolver = deps.resolver ?? systemResolver;
   return defineTool({
     name: 'http_inspect',
@@ -86,8 +105,31 @@ export function createHttpInspect(deps: { resolver?: AddressResolver; fetcher?: 
       const started = performance.now();
       const redirects: Array<{ status: number; url: string }> = [];
       let current = parsePublicHttpUrl(rawUrl);
+      const visited = new Set<string>();
       for (let count = 0; count <= MAX_REDIRECTS; count++) {
-        const addresses = await resolvePublicHost(current.hostname, resolver);
+        if (options.diagnostics && visited.has(current.href))
+          throw new HttpDiagnosticError('redirect_loop', current.href, redirects, 'Redirect loop');
+        visited.add(current.href);
+        let addresses;
+        try {
+          addresses = await resolvePublicHost(current.hostname, resolver);
+        } catch (error) {
+          if (options.diagnostics && error instanceof UnsafeDestinationError)
+            throw new HttpDiagnosticError(
+              'unsafe_destination',
+              current.href,
+              redirects,
+              error.message,
+            );
+          if (options.diagnostics)
+            throw new HttpDiagnosticError(
+              'http_failed',
+              current.href,
+              redirects,
+              'DNS resolution failed',
+            );
+          throw error;
+        }
         const pinned = addresses[0]!;
         const dispatcher = new Agent({
           connect: {
@@ -101,6 +143,7 @@ export function createHttpInspect(deps: { resolver?: AddressResolver; fetcher?: 
         );
         const abort = () => controller.abort(context.signal?.reason);
         context.signal?.addEventListener('abort', abort, { once: true });
+        if (context.signal?.aborted) abort();
         try {
           const response = deps.fetcher
             ? await deps.fetcher(current.href, {
@@ -120,19 +163,46 @@ export function createHttpInspect(deps: { resolver?: AddressResolver; fetcher?: 
                 signal: controller.signal,
                 dispatcher,
               });
-          if ([301, 302, 303, 307, 308].includes(response.status)) {
+          if (
+            options.followRedirects !== false &&
+            [301, 302, 303, 307, 308].includes(response.status)
+          ) {
             const location = response.headers.get('location');
             await drainBounded(response.body);
-            if (!location) throw new Error('Redirect response lacks a Location header');
-            if (count === MAX_REDIRECTS) throw new Error(`Exceeded ${MAX_REDIRECTS} redirects`);
+            if (!location)
+              throw new HttpDiagnosticError(
+                'redirect_missing_location',
+                current.href,
+                redirects,
+                'Redirect response lacks a Location header',
+              );
+            if (count === MAX_REDIRECTS)
+              throw new HttpDiagnosticError(
+                'excessive_redirects',
+                current.href,
+                redirects,
+                `Exceeded ${MAX_REDIRECTS} redirects`,
+              );
             redirects.push({ status: response.status, url: current.href });
-            current = parsePublicHttpUrl(new URL(location, current).href);
+            try {
+              current = parsePublicHttpUrl(new URL(location, current).href);
+              if (options.diagnostics) current.hash = '';
+            } catch {
+              throw new HttpDiagnosticError(
+                'invalid_redirect_target',
+                current.href,
+                redirects,
+                'Invalid redirect target',
+              );
+            }
             continue;
           }
-          const bytesRead = await drainBounded(response.body);
+          const chunks: Uint8Array[] = [];
+          const bytesRead = await drainBounded(response.body, options.text ? chunks : undefined);
           const headers = safeHeaders(response.headers);
           return {
             data: {
+              ...(options.text ? { bodyText: Buffer.concat(chunks).toString('utf8') } : {}),
               status: response.status,
               finalUrl: current.href,
               redirects,
@@ -146,6 +216,15 @@ export function createHttpInspect(deps: { resolver?: AddressResolver; fetcher?: 
               ),
             },
           };
+        } catch (error) {
+          if (!options.diagnostics || error instanceof HttpDiagnosticError) throw error;
+          let code = 'http_failed';
+          const cause = error instanceof Error && error.cause ? error.cause : error;
+          const nativeCode =
+            typeof cause === 'object' && cause && 'code' in cause ? String(cause.code) : '';
+          if (controller.signal.aborted || /TIMEOUT|TIMEDOUT/.test(nativeCode)) code = 'timeout';
+          else if (/TLS|CERT|SSL/.test(nativeCode)) code = 'tls_failed';
+          throw new HttpDiagnosticError(code, current.href, redirects, 'HTTP inspection failed');
         } finally {
           clearTimeout(timeout);
           context.signal?.removeEventListener('abort', abort);
