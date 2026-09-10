@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "invokeworks",
+  "description": "Paid web and infrastructure diagnostics for AI agents, including site audits, DNS, TLS, HTTP, email posture, redirects, robots.txt, propagation, and uptime.",
+  "version": "0.1.0",
+  "author": {
+    "name": "InvokeWorks"
+  }
+}
