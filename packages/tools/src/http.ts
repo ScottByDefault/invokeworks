@@ -133,7 +133,12 @@ export function createHttpInspect(
         const pinned = addresses[0]!;
         const dispatcher = new Agent({
           connect: {
-            lookup: (_host, _opts, callback) => callback(null, pinned.address, pinned.family),
+            lookup: (_host, options, callback) => {
+              // Node's automatic family selection requests an array with all: true.
+              // Return only the validated, pinned address in either callback shape.
+              if (options.all) callback(null, [pinned]);
+              else callback(null, pinned.address, pinned.family);
+            },
           },
         });
         const controller = new AbortController();
