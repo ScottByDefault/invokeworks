@@ -1,12 +1,14 @@
 FROM node:22-alpine AS build
 RUN corepack enable
 WORKDIR /app
-COPY package.json pnpm-workspace.yaml tsconfig.base.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/server/package.json apps/server/package.json
 COPY packages/tools/package.json packages/tools/package.json
 COPY packages/liveauth/package.json packages/liveauth/package.json
 COPY packages/shared/package.json packages/shared/package.json
-RUN pnpm install --no-frozen-lockfile
+# The workspace override resolves LiveAuth from this bundled package.
+COPY vendor ./vendor
+RUN pnpm install --frozen-lockfile
 COPY apps/server apps/server
 COPY packages packages
 RUN pnpm --filter @invokeworks/server... build
