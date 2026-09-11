@@ -5,3 +5,7 @@ packages:
 onlyBuiltDependencies:
   - esbuild
   - sharp
+
+# Validate the unpublished SDK alongside InvokeWorks. Remove after 1.3.0 is published.
+overrides:
+  '@liveauth-labs/mcp-server': file:vendor/liveauth-labs-mcp-server-1.3.0.tgz

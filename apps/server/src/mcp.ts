@@ -1,7 +1,12 @@
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
-import { bearerToken, liveAuthErrorMeta, type LiveAuthAdapter } from '@invokeworks/liveauth';
+import {
+  bearerToken,
+  liveAuthErrorMeta,
+  toMcpPaymentResult,
+  mcpIdempotencyKey,
+  type LiveAuthAdapter,
+} from '@invokeworks/liveauth';
 import { tools, type ToolDefinition } from '@invokeworks/tools';
-import { correlationId } from '@invokeworks/shared';
 import type { Logger } from './logger.js';
 
 function safeErrorMessage(error: unknown): string {
@@ -20,17 +25,18 @@ export function createInvokeWorksMcp(args: {
   return createMcpHandler(
     ({ requestInfo }) => {
       const server = new McpServer({ name: 'InvokeWorks', version: '0.1.0' });
-      const requestId = correlationId(requestInfo?.headers.get('x-request-id'));
+      const suppliedRequestId = requestInfo?.headers.get('x-request-id');
       const token = bearerToken(requestInfo?.headers.get('authorization') ?? null);
       for (const tool of args.registry ?? tools) {
         server.registerTool(
           tool.name,
           {
             title: tool.displayName,
-            description: `${tool.description} Price: ${tool.priceSats} sat${tool.priceSats === 1 ? '' : 's'}/call.`,
+            description: `${tool.description} Caller-funded; reuse x-request-id when retrying after payment. Price: ${tool.priceSats} sat${tool.priceSats === 1 ? '' : 's'}/call.`,
             inputSchema: tool.inputSchema,
           },
           async (input, context) => {
+            const requestId = mcpIdempotencyKey(suppliedRequestId, context.mcpReq.id);
             const started = performance.now();
             try {
               if (!token)
@@ -66,6 +72,19 @@ export function createInvokeWorksMcp(args: {
                 _meta: { liveauth: result.charge, requestId },
               };
             } catch (error) {
+              const paymentResult = toMcpPaymentResult(error);
+              if (paymentResult) {
+                args.logger.info(
+                  {
+                    requestId,
+                    tool: tool.name,
+                    reason: paymentResult._meta.liveauth.reason,
+                    revenueEventId: paymentResult._meta.liveauth.revenueEventId,
+                  },
+                  'MCP payment status',
+                );
+                return { ...paymentResult, _meta: { ...paymentResult._meta, requestId } };
+              }
               const errorMeta = liveAuthErrorMeta(error);
               const billing = errorMeta.liveauth as
                 { reason?: string; billed?: boolean } | undefined;

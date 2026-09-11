@@ -250,9 +250,17 @@ describe('MCP over HTTP through LiveAuth boundary', () => {
           fetch: async (url: string) =>
             new Response(
               JSON.stringify(
-                String(url).endsWith('/usage')
-                  ? { status: 'active' }
-                  : { status: 'deny', reason: 'tool_inactive', callsUsed: 0, satsUsed: 0 },
+                String(url).endsWith('/capabilities')
+                  ? { callerFunding: true }
+                  : String(url).endsWith('/usage')
+                    ? { status: 'active' }
+                    : {
+                        status: 'deny',
+                        fundingMode: 'caller',
+                        reason: 'tool_inactive',
+                        callsUsed: 0,
+                        satsUsed: 0,
+                      },
               ),
             ),
         }) as LiveAuthGate,
@@ -294,18 +302,24 @@ describe('MCP over HTTP through LiveAuth boundary', () => {
             fetch: async (url: string) =>
               new Response(
                 JSON.stringify(
-                  String(url).endsWith('/usage')
-                    ? { status: 'active' }
-                    : {
-                        status: 'ok',
-                        grossSats: priceSats,
-                        callsUsed: 1,
-                        satsUsed: priceSats,
-                        revenueEventId: 'event',
-                        receipt: {
-                          body: { idempotencyKey: 'req-integration', requestId: 'server-request' },
+                  String(url).endsWith('/capabilities')
+                    ? { callerFunding: true }
+                    : String(url).endsWith('/usage')
+                      ? { status: 'active' }
+                      : {
+                          status: 'ok',
+                          fundingMode: 'caller',
+                          grossSats: priceSats,
+                          callsUsed: 1,
+                          satsUsed: priceSats,
+                          revenueEventId: 'event',
+                          receipt: {
+                            body: {
+                              idempotencyKey: 'req-integration',
+                              requestId: 'server-request',
+                            },
+                          },
                         },
-                      },
                 ),
               ),
           }) as LiveAuthGate,

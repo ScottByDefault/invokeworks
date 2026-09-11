@@ -7,7 +7,7 @@ InvokeWorks is an open-source MCP server for useful paid agent tools. Its flagsh
 one structured result for **5 sats per call**.
 
 An agent can run a complete external site check without creating an account or
-subscribing to an API. The proof-of-work session flow needs no human payment step.
+subscribing to an API. PoW authenticates the caller without a payment; paid tools require caller-funded sats.
 [LiveAuth](https://docs.liveauth.app/#doc/mcp-liveauth-gate.md) handles MCP
 authentication and metering; InvokeWorks returns the result and billing metadata,
 including the receipt. Session budgets and expiry still apply.
@@ -134,7 +134,7 @@ Example agent task: **“Audit https://example.com and tell me the most importan
 The agent can invoke `site_audit`; LiveAuth meters the accepted execution at 5 sats.
 `X-Request-Id` is also the billing idempotency key. Keep it and the arguments unchanged
 for a retry of the same call, and use a new key for a new logical call. Retry-safe
-charging does not cache results or prevent handler re-execution. Execution failures
+charging returns the recorded receipt/status without another handler execution; tool output is not durably cached. Execution failures
 after charging remain billable. See the [connection guide](https://invokeworks.dev/connect/).
 
 ## Architecture
@@ -147,7 +147,7 @@ Agent / MCP Client
   → receipt / result
 ```
 
-InvokeWorks uses `@liveauth-labs/mcp-server ^1.2.0`. Input validation happens before
+InvokeWorks uses `@liveauth-labs/mcp-server ^1.3.0`. Input validation happens before
 the gate; LiveAuth validates authorization and charges before the tool executes.
 
 - `apps/server`: Hono/Node service using MCP SDK v2 `createMcpHandler()`, with modern stateless 2026-07-28 and SDK-supported 2025-era compatibility.
@@ -280,3 +280,18 @@ traces report the last attempted URL, which may not have been fetched.
 No monitoring, scheduling, alerts, persistence, historical uptime, paid APIs, or
 production registration changes are included. See [diagnostics implementation notes](docs/diagnostics.md)
 for stable issue codes and validation coverage.
+
+
+## Caller-funded deployment and verification
+
+The LiveAuth project public key identifies the MCP provider. It does not fund caller tool usage. The provider's LiveAuth Pro subscription is independent of per-call sats paid by MCP callers. InvokeWorks always configures the reusable MCP gate with `fundingMode: 'caller'`; no provider spending pool or secret is required.
+
+An unfunded call returns machine-readable Lightning payment details in tool text, structured content and `_meta.liveauth`. Pay with the caller wallet, confirm using LiveAuth's `liveauth_mcp_payment_confirm` tool or `client.confirmPayment`, and retry with the original `X-Request-Id`. A duplicate returns its receipt/status without another execution.
+
+After the LiveAuthCore rollout, build the tools package and run `node scripts/configure-liveauth-tools.mjs` with the target `LIVEAUTH_PROJECT_ID`, `LIVEAUTH_API_URL`, and provider `LIVEAUTH_DEVELOPER_TOKEN` to register the entire current catalog and caller pricing. Keep that deployment token out of server/client configuration.
+
+The prepared dependency override uses the locally packaged 1.3.0 SDK before npm publication. After publishing through the normal workflow, remove the override and regenerate the lockfile against `^1.3.0`.
+
+Run `pnpm --filter @invokeworks/server... build`, then `node scripts/caller-funded-smoke.mjs` with a sibling LiveAuth checkout (or `LIVEAUTH_REPO`). It runs real HTTP/MCP servers and SQLite with TEST Lightning simulation, verifies caller spend +2, provider balance unchanged, provider revenue +2, signed receipt and one execution after retries. No real sats are sent.
+
+The gate issues at most one execution authorization. A crash after payment but before execution can leave a paid operation without a result; retries safely return the ledger state, and operational reconciliation is required. Tool output is not durably cached. See LiveAuth's `docs/mcp-caller-funding.md` for the full accounting and migration contract.

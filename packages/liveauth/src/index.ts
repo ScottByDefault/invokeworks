@@ -1,4 +1,6 @@
-import { createMcpGate } from '@liveauth-labs/mcp-server';
+import { createMcpGate, toMcpPaymentResult, mcpIdempotencyKey } from '@liveauth-labs/mcp-server';
+
+export { toMcpPaymentResult, mcpIdempotencyKey };
 
 export interface ChargeReceipt {
   status?: string;
@@ -48,7 +50,12 @@ export function bearerToken(header: string | null): string | null {
 export function createLiveAuthAdapter(config: {
   publicKey: string;
   baseUrl: string;
-  gateFactory?: (options: { publicKey: string; baseUrl: string; toolName: string }) => LiveAuthGate;
+  gateFactory?: (options: {
+    publicKey: string;
+    baseUrl: string;
+    toolName: string;
+    fundingMode: 'caller';
+  }) => LiveAuthGate;
 }): LiveAuthAdapter {
   const gateFactory = config.gateFactory ?? ((options) => createMcpGate(options) as LiveAuthGate);
   const gates = new Map<string, LiveAuthGate>();
@@ -56,7 +63,12 @@ export function createLiveAuthAdapter(config: {
     async invoke({ token, toolName, priceSats, input, requestId, handler }) {
       let gate = gates.get(toolName);
       if (!gate) {
-        gate = gateFactory({ publicKey: config.publicKey, baseUrl: config.baseUrl, toolName });
+        gate = gateFactory({
+          publicKey: config.publicKey,
+          baseUrl: config.baseUrl,
+          toolName,
+          fundingMode: 'caller',
+        });
         gates.set(toolName, gate);
       }
       let acceptedCharge: ChargeReceipt | undefined;
@@ -126,6 +138,9 @@ export function liveAuthErrorMeta(error: unknown): Record<string, unknown> {
     const publicCharge: Record<string, unknown> = {};
     for (const key of [
       'status',
+      'fundingMode',
+      'callerBalanceSats',
+      'remainingBudgetSats',
       'callsUsed',
       'satsUsed',
       'grossSats',
@@ -159,6 +174,11 @@ export function liveAuthErrorMeta(error: unknown): Record<string, unknown> {
           'mcpGateTokenId',
           'mcpGateSessionId',
           'payingProjectId',
+          'providerProjectId',
+          'fundingMode',
+          'fundingEnvironment',
+          'requestHash',
+          'fundingAllocationsJson',
           'agentId',
           'grossSats',
           'platformFeeSats',
