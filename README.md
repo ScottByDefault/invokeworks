@@ -281,7 +281,6 @@ No monitoring, scheduling, alerts, persistence, historical uptime, paid APIs, or
 production registration changes are included. See [diagnostics implementation notes](docs/diagnostics.md)
 for stable issue codes and validation coverage.
 
-
 ## Caller-funded deployment and verification
 
 The LiveAuth project public key identifies the MCP provider. It does not fund caller tool usage. The provider's LiveAuth Pro subscription is independent of per-call sats paid by MCP callers. InvokeWorks always configures the reusable MCP gate with `fundingMode: 'caller'`; no provider spending pool or secret is required.

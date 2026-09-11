@@ -1,4 +1,5 @@
 import type { LookupFunction } from 'node:net';
+import type * as Undici from 'undici';
 import { describe, expect, it, vi } from 'vitest';
 import { createHeadersAudit } from './web-diagnostics.js';
 import { createHttpInspect } from './http.js';
@@ -7,7 +8,7 @@ const captured = vi.hoisted(() => ({ lookup: undefined as LookupFunction | undef
 // Capture the real Agent's connection options. Fetching is replaced below, so
 // these tests perform no DNS, socket, LiveAuth, or production requests.
 vi.mock('undici', async (importOriginal) => {
-  const original = await importOriginal<typeof import('undici')>();
+  const original = await importOriginal<typeof Undici>();
   return {
     ...original,
     Agent: class extends original.Agent {

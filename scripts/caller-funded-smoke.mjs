@@ -61,7 +61,9 @@ async function waitFor(url) {
     try {
       const r = await fetch(url);
       if (r.ok) return;
-    } catch {}
+    } catch {
+      // Connection failures are expected while the local servers start.
+    }
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`Server did not start: ${url}. Diagnostics: ${work}`);
