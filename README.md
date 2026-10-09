@@ -222,6 +222,39 @@ docker run --rm -p 3000:3000 --env-file .env invokeworks-mcp
 
 Route `mcp.invokeworks.dev` to port 3000 and preserve `Authorization`, `MCP-Protocol-Version`, `Accept`, and `X-Request-Id`. Serve `apps/web/dist` statically for `invokeworks.dev`. No hosting provider is assumed.
 
+## Glama and stdio runners
+
+The HTTP entry point remains `apps/server/dist/index.js`. For Glama's local
+stdio runner, use Node 22 and these build steps (a JSON array):
+
+```json
+[
+  "npm install -g pnpm@10.28.2",
+  "pnpm install --frozen-lockfile",
+  "pnpm --filter @invokeworks/server... build"
+]
+```
+
+Set Glama's CMD arguments to:
+
+```json
+["mcp-proxy", "--", "node", "apps/server/dist/stdio.js"]
+```
+
+After publishing this change, select a commit containing `stdio.ts`; older commits
+cannot build this entry point. Locally, run `pnpm --filter @invokeworks/server start:stdio`
+after building. stdout carries only MCP protocol messages; logs go to stderr.
+
+Tool discovery does not require credentials. Tool calls require `LIVEAUTH_TOKEN`
+(the caller's LiveAuth token) in the process environment and use the same charging
+and payment handling as HTTP calls. A stdio process serves one caller identity;
+do not share a token-bearing process across untrusted callers. Configure
+`LIVEAUTH_PUBLIC_KEY` and `LIVEAUTH_API_URL` for your project as with HTTP;
+`NODE_ENV=production` requires the public key and rejects the test bypass.
+Never commit tokens or put them in build steps. Missing credentials cause tool
+calls to fail without executing the tool. The existing test bypass remains limited
+to non-production environments and the literal `test-token`.
+
 ## LiveAuth portal setup
 
 Using ordinary customer-facing functionality only:
