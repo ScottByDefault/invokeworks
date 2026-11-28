@@ -1,5 +1,7 @@
 # InvokeWorks
 
+[![ScottByDefault/invokeworks MCP server](https://glama.ai/mcp/servers/ScottByDefault/invokeworks/badges/score.svg)](https://glama.ai/mcp/servers/ScottByDefault/invokeworks)
+
 Give your AI agent useful paid tools.
 
 InvokeWorks is an open-source MCP server for useful paid agent tools. Its flagship,
@@ -12,7 +14,7 @@ subscribing to an API. PoW authenticates the caller without a payment; paid tool
 authentication and metering; InvokeWorks returns the result and billing metadata,
 including the receipt. Session budgets and expiry still apply.
 
-- Source: <https://github.com/dulzuradev/invokeworks>
+- Source: <https://github.com/ScottByDefault/invokeworks>
 - Website: <https://invokeworks.dev>
 - MCP endpoint: <https://mcp.invokeworks.dev/mcp>
 - Health: <https://mcp.invokeworks.dev/health>
