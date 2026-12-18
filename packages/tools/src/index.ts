@@ -44,3 +44,4 @@ export const toolCatalog = tools.map(
     docs,
   }),
 );
+export * from './website-health.js';

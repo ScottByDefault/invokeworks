@@ -1,0 +1,210 @@
+---
+import examples from '../content/website-health.json';
+const reports = Object.entries(examples);
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Website Health Report | DNS, TLS, redirects and headers · InvokeWorks</title>
+  <style is:inline>
+    *{box-sizing:border-box}
+    body{margin:0;background:#f5f6f1;color:#162a24;font:16px/1.5 system-ui,sans-serif}
+    main{width:min(780px,92%);margin:0 auto;padding:24px 0 48px}
+    header,.bar,.row,footer{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+    header{border-bottom:1px solid #ccd7cf;padding-bottom:16px;font-size:18px}
+    small,label,strong{font: bold 12px/1.6 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#30634f}
+    h1{font-size:clamp(30px,6vw,48px);letter-spacing:-.045em;line-height:1.1;margin:32px 0 10px}
+    p{margin:0 0 20px;color:#485951}
+    select,button,summary{cursor:pointer;font:inherit;font-weight:600}
+    select,button{border:1px solid #8da497;color:inherit;background:white;border-radius:7px;padding:10px 14px;max-width:100%}
+    :focus-visible{outline:3px solid #215fda;outline-offset:3px}
+    article{margin:18px 0;background:white;border:1px solid #d0dad2;border-radius:14px;overflow:hidden}
+    .lead{padding:22px;background:#123e34;color:white}
+    .lead strong{color:#bbebcf;display:block;margin-top:18px}
+    h2{margin:0;font-size:22px;letter-spacing:-.02em}
+    .lead p{color:white;margin:4px 0 0;font-size:19px}
+    .row,footer,details{padding:16px 22px;border-top:1px solid #dae2db}
+    .row div{flex:1;min-width:120px;overflow-wrap:anywhere}
+    .row span{display:block;color:#485951;font-size:15px}
+    em{font:600 14px system-ui;padding:5px 10px;border-radius:6px;color:#175539;background:#e3f5e9}
+    .issue{color:#853807;background:#fff0d6}.unavailable{color:#39485c;background:#e9eef6}
+    button{background:#15543e;color:white;border:0;min-height:44px}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;user-select:all}
+    footer{font-size:14px}summary{color:#215540}
+  [hidden]{display:none!important}
+    .entry{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+    input{flex:1;min-width:0;width:100%;flex-basis:220px;border:1px solid #8da497;border-radius:7px;padding:12px;font:inherit;color:inherit}
+    .entry button{flex:auto}button:disabled{opacity:.65;cursor:wait}
+    .choices{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 16px}
+    .choices button{background:#e3ede5;color:#164836;font-size:14px;padding:8px 12px}
+    #notice{color:#324e44;font-weight:600;overflow-wrap:anywhere}
+    #notice.error{color:#963509}
+    h2{overflow-wrap:anywhere;max-width:100%}
+  </style>
+</head>
+<body data-mode="offline"><main>
+  <header><b>InvokeWorks</b><small>Offline example</small></header>
+  <h1>Website Health Report</h1>
+  <p>See what visitors might run into and what to fix first. These examples use saved test results, not a live scan.</p>
+  <form hidden autocomplete="off">
+    <label for="domain">Demo domain</label>
+    <div class="entry"><input id="domain" aria-describedby="hint" required maxlength="253" spellcheck="false" autocapitalize="none" value="renew.example.com" /><button type="submit">Run demo check</button></div>
+    <div id="hint">Each check runs a short proof of work in your browser. Up to three checks per minute.</div>
+    <div class="choices">
+      <button type="button" data-host="renew.example.com">Renew soon</button>
+      <button type="button" data-host="example.com">All checked</button>
+      <button type="button" data-host="offline.example.com">No HTTP response</button>
+    </div>
+    <p id="notice" role="status"></p>
+  </form>
+  <div class="bar"><label for="sample">Example report</label>
+    <select id="sample">{reports.map(([name],i)=><option value={i}>{name}</option>)}</select>
+  </div>
+  <section aria-live="polite">
+  {reports.map(([,report],i)=><article hidden={i!==0}>
+    <div class="lead">
+      <div class="bar"><h2>{report.hostname}</h2><span>{report.complete?'All checks completed':'Incomplete report'}</span></div>
+      <strong>Next step</strong><p>{report.nextStep}</p>
+    </div>
+    {report.checks.map(c=><div class="row"><div><b>{c.name}</b><span>{c.evidence}</span></div><em class={c.state}>{c.state==='issue'?'Issue':c.state==='checked'?'Checked':'Unavailable'}</em></div>)}
+    <details><summary>View JSON summary</summary><pre tabindex="0">{JSON.stringify(report,null,2)}</pre></details>
+    <footer><button type="button">Copy JSON</button><span role="status"></span></footer>
+  </article>)}
+  </section>
+  <p>One snapshot, not a security certification. An unavailable check doesn’t mean the site is down.</p>
+  <details><summary>Monitor this site · not yet available</summary>Monitoring would repeat these checks and flag changes. This preview does not save requests or schedule checks.</details>
+</main>
+<script is:inline>
+  const sample = document.querySelector('#sample');
+  const reports = document.querySelectorAll('article');
+  function showReport() {
+    reports.forEach((item,i) => {
+      item.hidden = i !== sample.selectedIndex;
+      item.querySelector('[role=status]').textContent = '';
+    });
+  }
+  sample.addEventListener('change',showReport);
+  showReport();
+  function enableCopy(report) {
+    report.querySelector('button').onclick = async () => {
+      const pre = report.querySelector('pre');
+      const status = report.querySelector('[role=status]');
+      try {
+        await navigator.clipboard.writeText(pre.textContent);
+        status.textContent = 'JSON copied';
+      } catch {
+        report.querySelector('details').open = true;
+        pre.focus();
+        window.getSelection().selectAllChildren(pre);
+        status.textContent = 'Use Ctrl+C or ⌘C to copy the selected JSON.';
+      }
+    };
+  }
+  reports.forEach(enableCopy);
+  if (document.body.dataset.mode === 'fixture' && location.origin === 'http://127.0.0.1:43817') {
+    const form = document.querySelector('form');
+    const domain = form.querySelector('input');
+    const notice = form.querySelector('#notice');
+    const section = document.querySelector('section');
+    const template = reports[0];
+    section.replaceChildren();
+    sample.parentElement.hidden = true;
+    form.hidden = false;
+    document.querySelector('header small').textContent = 'Local demo';
+    document.querySelector('h1 + p').textContent = 'Find out what to fix first across DNS, certificates, redirects and security headers. This demo uses simulated results and never contacts a website.';
+    function clearResult() {
+      section.replaceChildren();
+      notice.textContent = '';
+      notice.className = '';
+    }
+    domain.oninput = clearResult;
+    for (const choice of form.querySelectorAll('[data-host]')) {
+      choice.onclick = () => {
+        clearResult();
+        domain.value = choice.dataset.host;
+        domain.focus();
+      };
+    }
+    function display(data) {
+      const card = template.cloneNode(true);
+      card.hidden = false;
+      card.querySelector('h2').textContent = data.hostname;
+      card.querySelector('.lead span').textContent = data.complete ? 'All checks completed' : 'Incomplete report';
+      card.querySelector('.lead p').textContent = data.nextStep;
+      const rows = card.querySelectorAll('.row');
+      if (data.checks.length !== rows.length) throw Error();
+      rows.forEach((row,i) => {
+        const check = data.checks[i];
+        row.querySelector('b').textContent = check.name;
+        row.querySelector('span').textContent = check.evidence;
+        const badge = row.querySelector('em');
+        badge.className = check.state;
+        badge.textContent = {checked:'Checked', issue:'Issue', unavailable:'Unavailable'}[check.state];
+      });
+      card.querySelector('pre').textContent = JSON.stringify(data,null,2);
+      enableCopy(card);
+      section.replaceChildren(card);
+    }
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (domain.disabled) return;
+      clearResult();
+      const hostname = domain.value.trim().toLowerCase();
+      const controls = Array.from(form.elements);
+      const messages = {
+        400:'Enter a domain without https://, a port or a path.',
+        403:'Proof not accepted. Please try again.',
+        422:'That domain is not in this demo. Choose a simulated site above.',
+        429:'Demo limit reached. Wait a minute and try again.',
+        504:'The check timed out. Please try again.'
+      };
+      const fail = status => {
+        notice.className = 'error';
+        notice.textContent = messages[status] || 'The demo is unavailable. Try again later.';
+      };
+      if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(hostname)) return fail(400);
+      if (!Array.from(form.querySelectorAll('[data-host]')).some(b=>b.dataset.host===hostname)) return fail(422);
+      controls.forEach(el=>el.disabled=true);
+      notice.textContent = 'Solving proof of work…';
+      try {
+        const challenge = await fetch('/free/website-health/challenge', {
+          method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(5000),
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({hostname})
+        });
+        if (!challenge.ok) return fail(challenge.status);
+        const {projectPublicKey,challengeHex,difficultyBits,expiresAtUnix}=await challenge.json();
+        const prefix = `${projectPublicKey}:${challengeHex}:`;
+        const encoder = new TextEncoder();
+        const start = performance.now();
+        const end = Math.min(expiresAtUnix*1000,Date.now()+12000);
+        let nonce;
+        // Bounded batches yield to the UI between Web Crypto operations.
+        for(let base=1; base<=1048576 && Date.now()<end && performance.now()-start<12000; base+=128){
+          const hashes=await Promise.all(Array.from({length:128},(_,i)=>
+            crypto.subtle.digest('SHA-256',encoder.encode(prefix+(base+i)))));
+          const hit=hashes.findIndex(hash=>new DataView(hash).getUint32(0)<2**(32-difficultyBits));
+          if(hit>=0){nonce=base+hit;break;}
+        }
+        if (!nonce) return fail(504);
+        notice.textContent = 'Verifying proof and checking simulated site…';
+        const response = await fetch('/free/website-health', {
+          method:'POST', credentials:'omit', redirect:'error', signal:AbortSignal.timeout(8000),
+          headers:{'Content-Type':'application/json','x-iw-proof':`${challengeHex}:${nonce}`},body:JSON.stringify({hostname})
+        });
+        if (!response.ok) return fail(response.status);
+        const data = await response.json();
+        if (data.hostname !== hostname) return fail();
+        display(data);
+        notice.textContent = 'Simulated report for ' + hostname;
+      } catch (error) {
+        fail(error.name==='TimeoutError'?504:503);
+      } finally {
+        controls.forEach(el=>el.disabled=false);
+      }
+    };
+  }
+</script>
+</body></html>
