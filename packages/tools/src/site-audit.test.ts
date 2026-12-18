@@ -1,3 +1,4 @@
+import { websiteHealth } from './website-health.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createSiteAudit,
@@ -271,4 +272,121 @@ describe('site_audit', () => {
       priceSats: 5,
     });
   });
+});
+
+describe('free website health', () => {
+  it('exports only safe evidence for a complete check', async () => {
+    const result = await audit({}, 'https://example.com/private?token=secret');
+    result.http!.headers['set-cookie'] = 'secret';
+    result.issues.push({ code: 'secret', severity: 'info', message: 'secret' });
+    const report = websiteHealth(result);
+    expect(report.hostname).toBe('example.com');
+    expect(report.complete).toBe(true);
+    expect(report.checks.map((c) => c.state)).toEqual(['checked', 'checked', 'checked', 'checked']);
+    expect(JSON.stringify(report)).not.toMatch(/secret|private|fixture|score|none|https:\/\//i);
+  });
+  it('prioritizes certificate renewal without calling the report incomplete', async () => {
+    const report = websiteHealth(
+      await audit({
+        tls: async (input) => {
+          const res = await tls(input, context);
+          res.data.certificate.daysRemaining = 7;
+          return res;
+        },
+      }),
+    );
+    expect(report.checks[1]).toMatchObject({ state: 'issue', evidence: '7 days until expiry' });
+    expect(report.nextStep).toMatch(/renew/i);
+    expect(report.complete).toBe(true);
+  });
+  it.each(['dns', 'tls', 'http'] as const)(
+    'shows incomplete coverage for failed %s',
+    async (key) => {
+      const report = websiteHealth(
+        await audit({
+          [key]: async () => {
+            throw Object.assign(new Error('secret'), { code: 'CERT_HAS_EXPIRED' });
+          },
+        }),
+      );
+      expect(report.complete).toBe(false);
+      expect(report.checks.map((c) => c.state)).toEqual(
+        {
+          dns: ['unavailable', 'checked', 'checked', 'checked'],
+          tls: ['checked', 'issue', 'checked', 'checked'],
+          http: ['checked', 'checked', 'unavailable', 'unavailable'],
+        }[key],
+      );
+      expect(report.nextStep).toMatch({ dns: /DNS/, tls: /renew/i, http: /HTTPS/ }[key]);
+      expect(JSON.stringify(report)).not.toContain('secret');
+    },
+  );
+  it('guides header fixes without disclosing header values', async () => {
+    const report = websiteHealth(
+      await audit({
+        http: createHttpInspect({
+          resolver,
+          fetcher: async () => ({
+            status: 200,
+            headers: new Headers({ authorization: 'secret' }),
+            body: null,
+          }),
+        }).handler,
+      }),
+    );
+    expect(report.checks[3]?.state).toBe('issue');
+    expect(report.nextStep).toContain('HSTS');
+    expect(JSON.stringify(report)).not.toContain('secret');
+  });
+  it('does not mistake empty address answers for healthy DNS', async () => {
+    const report = websiteHealth(
+      await audit({
+        dns: async ({ hostname, recordType }) => ({ data: { hostname, recordType, records: [] } }),
+      }),
+    );
+    expect(report.checks[0]?.state).toBe('issue');
+    expect(report.nextStep).toContain('AAAA');
+  });
+});
+it('keeps offline browser examples in sync with the audit projection', async () => {
+  const unavailable = async () => {
+    throw new Error('fixture timeout');
+  };
+  const warning = await audit();
+  warning.tls!.certificate.daysRemaining = 7;
+  const examples = {
+    'Renew soon': await audit({ tls: async () => ({ data: warning.tls! }) }),
+    'All checked': await audit(),
+    'DNS incomplete': await audit({ dns: unavailable }),
+    'Expired certificate': await audit({
+      tls: async () => {
+        throw Object.assign(new Error(), { code: 'CERT_HAS_EXPIRED' });
+      },
+      http: unavailable,
+    }),
+    'No HTTP response': await audit({ http: unavailable }),
+  };
+  const summaries = Object.fromEntries(
+    Object.entries(examples).map(([name, result]) => [name, websiteHealth(result)]),
+  );
+  await expect(JSON.stringify(summaries, null, 2) + '\n').toMatchFileSnapshot(
+    '../../../apps/web/src/content/website-health.json',
+  );
+});
+it.each([true, false])('cancellation blocks audit fan-out (pre-aborted: %s)', async (before) => {
+  const ac = new AbortController();
+  if (before) ac.abort();
+  const lookup = vi.fn(async () => {
+    ac.abort();
+    return resolver.lookup();
+  });
+  const inspect = vi.fn(async () => {
+    throw Error('unexpected');
+  });
+  const tool = createSiteAudit({ resolver: { lookup }, dns: inspect, tls: inspect, http: inspect });
+  await expect(
+    tool.handler({ target: 'example.com' }, { ...context, signal: ac.signal }),
+  ).rejects.toThrow();
+  expect(inspect).not.toHaveBeenCalled();
+  expect(lookup).toHaveBeenCalledTimes(before ? 0 : 1);
 });

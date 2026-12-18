@@ -1,0 +1,137 @@
+{
+  "Renew soon": {
+    "hostname": "example.com",
+    "complete": true,
+    "checks": [
+      {
+        "name": "DNS",
+        "state": "checked",
+        "evidence": "5 of 5 DNS queries completed"
+      },
+      {
+        "name": "TLS certificate",
+        "state": "issue",
+        "evidence": "7 days until expiry"
+      },
+      {
+        "name": "HTTP & redirects",
+        "state": "checked",
+        "evidence": "HTTP 200 · 0 redirects"
+      },
+      {
+        "name": "Security headers",
+        "state": "checked",
+        "evidence": "Recommended protections detected"
+      }
+    ],
+    "nextStep": "Renew the certificate and check automatic renewal."
+  },
+  "All checked": {
+    "hostname": "example.com",
+    "complete": true,
+    "checks": [
+      {
+        "name": "DNS",
+        "state": "checked",
+        "evidence": "5 of 5 DNS queries completed"
+      },
+      {
+        "name": "TLS certificate",
+        "state": "checked",
+        "evidence": "100 days until expiry"
+      },
+      {
+        "name": "HTTP & redirects",
+        "state": "checked",
+        "evidence": "HTTP 200 · 0 redirects"
+      },
+      {
+        "name": "Security headers",
+        "state": "checked",
+        "evidence": "Recommended protections detected"
+      }
+    ],
+    "nextStep": "Recheck after your next configuration change."
+  },
+  "DNS incomplete": {
+    "hostname": "example.com",
+    "complete": false,
+    "checks": [
+      {
+        "name": "DNS",
+        "state": "unavailable",
+        "evidence": "0 of 5 DNS queries completed"
+      },
+      {
+        "name": "TLS certificate",
+        "state": "checked",
+        "evidence": "100 days until expiry"
+      },
+      {
+        "name": "HTTP & redirects",
+        "state": "checked",
+        "evidence": "HTTP 200 · 0 redirects"
+      },
+      {
+        "name": "Security headers",
+        "state": "checked",
+        "evidence": "Recommended protections detected"
+      }
+    ],
+    "nextStep": "Retry the DNS queries. If failures persist, check your authoritative nameservers."
+  },
+  "Expired certificate": {
+    "hostname": "example.com",
+    "complete": false,
+    "checks": [
+      {
+        "name": "DNS",
+        "state": "checked",
+        "evidence": "5 of 5 DNS queries completed"
+      },
+      {
+        "name": "TLS certificate",
+        "state": "issue",
+        "evidence": "Certificate expired"
+      },
+      {
+        "name": "HTTP & redirects",
+        "state": "unavailable",
+        "evidence": "No response available"
+      },
+      {
+        "name": "Security headers",
+        "state": "unavailable",
+        "evidence": "No headers evaluated"
+      }
+    ],
+    "nextStep": "Renew the expired certificate and install it on the public server."
+  },
+  "No HTTP response": {
+    "hostname": "example.com",
+    "complete": false,
+    "checks": [
+      {
+        "name": "DNS",
+        "state": "checked",
+        "evidence": "5 of 5 DNS queries completed"
+      },
+      {
+        "name": "TLS certificate",
+        "state": "checked",
+        "evidence": "100 days until expiry"
+      },
+      {
+        "name": "HTTP & redirects",
+        "state": "unavailable",
+        "evidence": "No response available"
+      },
+      {
+        "name": "Security headers",
+        "state": "unavailable",
+        "evidence": "No headers evaluated"
+      }
+    ],
+    "nextStep": "Check that the HTTPS homepage responds from outside your network, then retry."
+  }
+}

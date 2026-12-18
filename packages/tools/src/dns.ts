@@ -23,9 +23,12 @@ export function createDnsLookup(deps: { dns?: DnsBackend } = {}) {
       'Resolve A, AAAA, CNAME, MX, TXT, NS, or SOA records using the server DNS resolver.',
     inputSchema: dnsLookupInput,
     docs: { category: 'Network', examples: [{ hostname: 'example.com', recordType: 'MX' }] },
-    async handler({ hostname, recordType }) {
+    async handler({ hostname, recordType }, context) {
+      context.signal?.throwIfAborted();
+
       const normalized = hostname.toLowerCase().replace(/\.$/, '');
       const records = await (deps.dns ?? backend).resolve(normalized, recordType);
+      context.signal?.throwIfAborted();
       return { data: { hostname: normalized, recordType, records } };
     },
   });

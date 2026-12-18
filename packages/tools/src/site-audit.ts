@@ -111,7 +111,10 @@ export async function auditSite(
   const url = normalizeSiteTarget(input.target);
   // Reject unresolved/mixed/private destinations before starting any inspection.
   // HTTP and TLS also resolve and pin independently, preserving rebinding defenses.
+  context.signal?.throwIfAborted();
   await resolvePublicHost(url.hostname, deps.resolver);
+  context.signal?.throwIfAborted();
+
   const dns = deps.dns ?? createDnsLookup().handler;
   const tls =
     deps.tls ?? createTlsInspect(deps.resolver ? { resolver: deps.resolver } : {}).handler;

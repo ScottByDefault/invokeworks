@@ -47,18 +47,28 @@ interface ReadableBody {
   };
 }
 
-async function drainBounded(body: ReadableBody | null, chunks?: Uint8Array[]): Promise<number> {
-  if (!body) return 0;
+async function drainBounded(
+  body: ReadableBody | null,
+  limit: number,
+  signal: AbortSignal,
+  chunks?: Uint8Array[],
+): Promise<number> {
+  if (!body) {
+    signal.throwIfAborted();
+    return 0;
+  }
   const reader = body.getReader();
   let total = 0;
   try {
     while (true) {
+      signal.throwIfAborted();
       const { done, value } = await reader.read();
+      signal.throwIfAborted();
       if (done) return total;
       if (!(value instanceof Uint8Array)) throw new Error('Unexpected response body chunk');
       total += value.byteLength;
+      if (total > limit) throw new Error(`Response exceeds ${limit} byte limit`);
       chunks?.push(value);
-      if (total > MAX_BYTES) throw new Error(`Response exceeds ${MAX_BYTES} byte limit`);
     }
   } finally {
     await reader.cancel().catch(() => undefined);
@@ -89,7 +99,13 @@ export class HttpDiagnosticError extends Error {
 }
 export function createHttpInspect(
   deps: HttpDependencies = {},
-  options: { text?: boolean; followRedirects?: boolean; diagnostics?: boolean } = {},
+  options: {
+    aggregateBodyLimit?: boolean;
+    allowDestination?: (url: URL) => boolean;
+    text?: boolean;
+    followRedirects?: boolean;
+    diagnostics?: boolean;
+  } = {},
 ) {
   const resolver = deps.resolver ?? systemResolver;
   return defineTool({
@@ -105,8 +121,12 @@ export function createHttpInspect(
       const started = performance.now();
       const redirects: Array<{ status: number; url: string }> = [];
       let current = parsePublicHttpUrl(rawUrl);
+      let remaining = MAX_BYTES;
       const visited = new Set<string>();
       for (let count = 0; count <= MAX_REDIRECTS; count++) {
+        context.signal?.throwIfAborted();
+        if (options.allowDestination && !options.allowDestination(current))
+          throw new UnsafeDestinationError();
         if (options.diagnostics && visited.has(current.href))
           throw new HttpDiagnosticError('redirect_loop', current.href, redirects, 'Redirect loop');
         visited.add(current.href);
@@ -130,8 +150,10 @@ export function createHttpInspect(
             );
           throw error;
         }
+        context.signal?.throwIfAborted();
         const pinned = addresses[0]!;
         const dispatcher = new Agent({
+          ...(options.aggregateBodyLimit ? { maxResponseSize: remaining, allowH2: false } : {}),
           connect: {
             lookup: (_host, options, callback) => {
               // Node's automatic family selection requests an array with all: true.
@@ -150,10 +172,14 @@ export function createHttpInspect(
         context.signal?.addEventListener('abort', abort, { once: true });
         if (context.signal?.aborted) abort();
         try {
+          const requestHeaders: Record<string, string> = {
+            'user-agent': 'InvokeWorks/0.1 (+https://invokeworks.dev)',
+          };
+          if (options.aggregateBodyLimit) requestHeaders['accept-encoding'] = 'identity';
           const response = deps.fetcher
             ? await deps.fetcher(current.href, {
                 method: 'GET',
-                headers: { 'user-agent': 'InvokeWorks/0.1 (+https://invokeworks.dev)' },
+                headers: requestHeaders,
                 signal: controller.signal,
                 maxRedirections: 0,
                 dispatcher,
@@ -162,18 +188,29 @@ export function createHttpInspect(
                 method: 'GET',
                 redirect: 'manual',
                 headers: {
-                  'user-agent': 'InvokeWorks/0.1 (+https://invokeworks.dev)',
+                  ...requestHeaders,
                   accept: '*/*',
                 },
                 signal: controller.signal,
                 dispatcher,
               });
+          if (options.aggregateBodyLimit) {
+            const encoding = response.headers.get('content-encoding');
+            if (encoding && encoding.trim().toLowerCase() !== 'identity') {
+              await response.body?.getReader().cancel();
+              throw new Error('Encoded response outside body budget');
+            }
+          }
           if (
             options.followRedirects !== false &&
             [301, 302, 303, 307, 308].includes(response.status)
           ) {
             const location = response.headers.get('location');
-            await drainBounded(response.body);
+            const bytes = await drainBounded(response.body, remaining, controller.signal);
+            if (options.aggregateBodyLimit) {
+              remaining -= bytes;
+              if (remaining <= 0) throw new Error('Body budget exhausted');
+            }
             if (!location)
               throw new HttpDiagnosticError(
                 'redirect_missing_location',
@@ -203,7 +240,12 @@ export function createHttpInspect(
             continue;
           }
           const chunks: Uint8Array[] = [];
-          const bytesRead = await drainBounded(response.body, options.text ? chunks : undefined);
+          const bytesRead = await drainBounded(
+            response.body,
+            remaining,
+            controller.signal,
+            options.text ? chunks : undefined,
+          );
           const headers = safeHeaders(response.headers);
           return {
             data: {
