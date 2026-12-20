@@ -8,7 +8,8 @@ const reports = Object.entries(examples);
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex" />
-  <title>Website Health Report | DNS, TLS, redirects and headers · InvokeWorks</title>
+  <title>Free Website Health Check: DNS, TLS &amp; Redirects | InvokeWorks</title>
+  <meta name="description" content="Explore a free sample report for certificate expiry, DNS, redirects and security headers. See what to fix first and copy the results as JSON. No signup." />
   <style is:inline>
     *{box-sizing:border-box}
     body{margin:0;background:#f5f6f1;color:#162a24;font:16px/1.5 system-ui,sans-serif}
@@ -40,6 +41,9 @@ const reports = Object.entries(examples);
     .entry button{flex:auto}button:disabled{opacity:.65;cursor:wait}
     .choices{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 16px}
     .choices button{background:#e3ede5;color:#164836;font-size:14px;padding:8px 12px}
+    #monitor{background:#e8f0e9;border-radius:12px;border:1px solid #ccd7cf}
+    #monitor p{margin:12px 0}#monitor button{border:1px solid #9fb7aa;background:white}
+    #monitor button[aria-pressed=true]{background:#15543e;color:white}
     #notice{color:#324e44;font-weight:600;overflow-wrap:anywhere}
     #notice.error{color:#963509}
     h2{overflow-wrap:anywhere;max-width:100%}
@@ -47,8 +51,8 @@ const reports = Object.entries(examples);
 </head>
 <body data-mode="offline"><main>
   <header><b>InvokeWorks</b><small>Offline example</small></header>
-  <h1>Website Health Report</h1>
-  <p>See what visitors might run into and what to fix first. These examples use saved test results, not a live scan.</p>
+  <h1>Free Website Health Check</h1>
+  <p>Check certificate expiry, DNS, redirects and security headers in a sample report. Get a next step and copy the JSON without signing up. These examples are not live scans.</p>
   <form hidden autocomplete="off">
     <label for="domain">Demo domain</label>
     <div class="entry"><input id="domain" aria-describedby="hint" required maxlength="253" spellcheck="false" autocapitalize="none" value="renew.example.com" /><button type="submit">Run demo check</button></div>
@@ -75,12 +79,37 @@ const reports = Object.entries(examples);
   </article>)}
   </section>
   <p>One snapshot, not a security certification. An unavailable check doesn’t mean the site is down.</p>
-  <details><summary>Monitor this site · not yet available</summary>Monitoring would repeat these checks and flag changes. This preview does not save requests or schedule checks.</details>
+  <details id="monitor" hidden>
+    <summary>Monitor this site · not yet available</summary>
+    <p>Which change would you want to know about? Preview an example below. Nothing is saved or submitted. No alerts will be sent.</p>
+    <div class="choices" role="group" aria-label="Example alerts">
+      <button type="button" aria-pressed="false" data-example="Your certificate expires in 7 days. Check automatic renewal now.">Certificate expiry</button>
+      <button type="button" aria-pressed="false" data-example="The site stopped responding. Check your hosting status and DNS records.">Site unavailable</button>
+      <button type="button" aria-pressed="false" data-example="The homepage now redirects to a different host. Confirm the destination before sharing links.">Redirect change</button>
+    </div>
+    <div role="status"></div>
+  </details>
 </main>
 <script is:inline>
   const sample = document.querySelector('#sample');
   const reports = document.querySelectorAll('article');
+  const monitor = document.querySelector('#monitor');
+  const alerts = monitor.querySelectorAll('button');
+  const message = monitor.querySelector('[role=status]');
+  function resetMonitor(available) {
+    monitor.hidden = !available;
+    monitor.open = false;
+    message.textContent = '';
+    alerts.forEach(button => button.setAttribute('aria-pressed','false'));
+  }
+  alerts.forEach(button => {
+    button.onclick = () => {
+      alerts.forEach(option => option.setAttribute('aria-pressed', String(option === button)));
+      message.textContent = 'Example only: ' + button.dataset.example;
+    };
+  });
   function showReport() {
+    resetMonitor(JSON.parse(reports[sample.selectedIndex].querySelector('pre').textContent).complete);
     reports.forEach((item,i) => {
       item.hidden = i !== sample.selectedIndex;
       item.querySelector('[role=status]').textContent = '';
@@ -110,12 +139,14 @@ const reports = Object.entries(examples);
     const notice = form.querySelector('#notice');
     const section = document.querySelector('section');
     const template = reports[0];
+    resetMonitor(false);
     section.replaceChildren();
     sample.parentElement.hidden = true;
     form.hidden = false;
     document.querySelector('header small').textContent = 'Local demo';
-    document.querySelector('h1 + p').textContent = 'Find out what to fix first across DNS, certificates, redirects and security headers. This demo uses simulated results and never contacts a website.';
+    document.querySelector('h1 + p').textContent = 'Is your certificate about to expire? Try a sample domain to check TLS, DNS, redirects and security headers. Get the next step and copy the JSON. No signup or live requests to your site.';
     function clearResult() {
+      resetMonitor(false);
       section.replaceChildren();
       notice.textContent = '';
       notice.className = '';
@@ -147,6 +178,7 @@ const reports = Object.entries(examples);
       card.querySelector('pre').textContent = JSON.stringify(data,null,2);
       enableCopy(card);
       section.replaceChildren(card);
+      resetMonitor(data.complete === true);
     }
     form.onsubmit = async event => {
       event.preventDefault();

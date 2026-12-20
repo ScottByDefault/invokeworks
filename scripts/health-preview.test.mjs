@@ -46,6 +46,26 @@ test('only allows same-origin fixture runs, never MCP or arbitrary domains', asy
   assert.equal((await post(app, 'example.com')).status, 200);
   assert.equal((await post(app, 'example.com')).status, 429);
 });
+test('landing page describes the simulated website check without inviting indexing', async () => {
+  const html = await (await preview(origin).request('/')).text();
+  assert.ok(
+    html.includes('name="description"') &&
+      html.includes('Free Website Health Check') &&
+      html.includes('name="robots" content="noindex"'),
+  );
+});
+test('monitoring choices start hidden and disclose that no alerts are active', async () => {
+  const html = await (await preview(origin).request('/')).text();
+  assert.ok(
+    html.includes('<details id="monitor" hidden') &&
+      html.indexOf('id="monitor"') > html.indexOf('Copy JSON'),
+  );
+  assert.ok(
+    html.includes('Monitor this site · not yet available') &&
+      html.includes('No alerts will be sent.') &&
+      html.includes('Certificate expiry'),
+  );
+});
 test('built preview opts in to the domain form only on the local server', async () => {
   const html = await (await preview(origin).request('/')).text();
   assert.ok(

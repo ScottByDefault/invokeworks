@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { renameSync, existsSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
+import { initializeHealthStore } from './health-state.mjs';
 import { preview } from './health-preview.mjs';
 const origin = 'http://127.0.0.1:43817';
 const issue = '/free/website-health/challenge',
@@ -97,7 +98,7 @@ if (!isMainThread) {
         assert.equal((await b(scan)).status, 503);
         assert.equal((await job).status, 503);
         assert.ok(signal.aborted);
-        const db = new DatabaseSync(path);
+        const db = new DatabaseSync(path.path);
         try {
           assert.equal(db.prepare('SELECT count(*) n FROM slots').get().n, 1);
         } finally {
@@ -112,7 +113,7 @@ if (!isMainThread) {
     const { a, b, path } = await pair(t);
     const proof = solve((await a(issue)).data);
     assert.equal((await b(scan, { proof })).status, 200);
-    const db = new DatabaseSync(path);
+    const db = new DatabaseSync(path.path);
     try {
       assert.equal(
         db
@@ -130,7 +131,7 @@ if (!isMainThread) {
   test('a new admission prunes expired proof data without another issuance', async (t) => {
     const { a, b, path } = await pair(t);
     assert.equal((await a(issue)).status, 200);
-    const db = new DatabaseSync(path);
+    const db = new DatabaseSync(path.path);
     try {
       db.exec('UPDATE proof SET expires=0');
       assert.equal((await b(scan)).status, 403);
@@ -139,9 +140,34 @@ if (!isMainThread) {
       db.close();
     }
   });
+  for (const scenario of ['missing', 'copied', 'different'])
+    test(`workers close on ${scenario} store without resetting quota`, async (t) => {
+      const { a, b, path } = await pair(t);
+      const file = path.path;
+      assert.equal((await a(issue)).status, 200);
+      renameSync(file, file + '.old');
+      if (scenario === 'copied') copyFileSync(file + '.old', file);
+      if (scenario === 'different') initializeHealthStore(file);
+      const reopened = preview(origin, undefined, path);
+      for (const route of [issue, scan]) {
+        assert.equal((await a(route)).status, 503);
+        assert.equal((await b(route)).status, 503);
+        assert.equal(
+          (
+            await reopened.request(route, {
+              method: 'POST',
+              headers: { origin, 'content-type': 'application/json' },
+              body: JSON.stringify({ hostname: 'renew.example.com' }),
+            })
+          ).status,
+          503,
+        );
+      }
+      assert.equal(existsSync(file), scenario !== 'missing');
+    });
   async function pair(t) {
     const dir = mkdtempSync(tmpdir() + '/iw-pair-'),
-      path = dir + '/health.db';
+      path = initializeHealthStore(dir + '/health.db');
     const workers = [];
     t.after(async () => {
       await Promise.all(workers.map((w) => w.terminate()));
@@ -197,6 +223,19 @@ if (!isMainThread) {
     assert.equal((await b(scan, { proof })).status, 200);
     assert.equal((await a(issue, { peer: null })).status, 503);
   });
+  test('only one worker wins the final challenge admission and further scans are denied', async (t) => {
+    const { a, b, path } = await pair(t);
+    const db = new DatabaseSync(path.path);
+    try {
+      db.exec('UPDATE cohort SET challenges=99');
+      const results = await Promise.all([a(issue), b(issue)]);
+      assert.deepEqual(results.map((r) => r.status).sort(), [200, 429]);
+      assert.equal((await b(scan)).status, 429);
+      assert.equal(db.prepare('SELECT count(*) n FROM proof').get().n, 1);
+    } finally {
+      db.close();
+    }
+  });
   for (const route of [issue, scan])
     test('shared global ceiling across different peers ' + route, async (t) => {
       const { a, b } = await pair(t);
@@ -211,7 +250,7 @@ if (!isMainThread) {
   test('locked database denies both operations and recovers without losing the pending proof', async (t) => {
     const { a, b, path } = await pair(t);
     const proof = solve((await a(issue)).data);
-    const db = new DatabaseSync(path);
+    const db = new DatabaseSync(path.path);
     try {
       db.exec('BEGIN IMMEDIATE');
       for (const result of await Promise.all([a(issue), b(scan, { proof })]))

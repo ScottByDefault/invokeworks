@@ -55,8 +55,8 @@ async function fixtureTransport(req) {
       hashHex && hashHex.startsWith('000');
   return Response.json({ verified, token: verified ? 'fixture' : null, fallback: null });
 }
-export function preview(origin, transport = fixtureTransport, path = ':memory:') {
-  const state = healthState(path);
+export function preview(origin, transport = fixtureTransport, store) {
+  const state = healthState(arguments.length < 3 ? ':memory:' : store);
   const route = freeHealth({
     reserve: state.reserve,
     pow: healthPow('https://local.invalid', projectPublicKey, transport, state),
