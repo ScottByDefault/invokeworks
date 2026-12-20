@@ -44,7 +44,9 @@ export function createTlsInspect(
     docs: { category: 'Network', examples: [{ hostname: 'example.com', port: 443 }] },
     async handler({ hostname, port }, context) {
       const normalized = hostname.toLowerCase().replace(/\.$/, '');
+      context.signal?.throwIfAborted();
       const [pinned] = await resolvePublicHost(normalized, deps.resolver ?? systemResolver);
+      context.signal?.throwIfAborted();
       if (!pinned) throw new Error('Hostname did not resolve');
       const socket = (deps.connect ?? tls.connect)({
         host: pinned.address,

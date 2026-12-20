@@ -66,3 +66,28 @@ describe('tls_inspect', () => {
     expect(connect).not.toHaveBeenCalled();
   });
 });
+it('does not start IO after cancellation during resolution', async () => {
+  const ac = new AbortController();
+  const { connect, deps } = fixture();
+  const task = createTlsInspect({
+    ...deps,
+    resolver: {
+      lookup: async () => {
+        ac.abort();
+        return resolver.lookup();
+      },
+    },
+  }).handler({ hostname: 'example.com', port: 443 }, { ...context, signal: ac.signal });
+  await expect(task).rejects.toThrow();
+  expect(connect).not.toHaveBeenCalled();
+});
+it('skips resolution for an already cancelled request', async () => {
+  const lookup = vi.fn(async () => []);
+  await expect(
+    createTlsInspect({ ...fixture().deps, resolver: { lookup } }).handler(
+      { hostname: 'example.com', port: 443 },
+      { ...context, signal: AbortSignal.abort() },
+    ),
+  ).rejects.toThrow();
+  expect(lookup).not.toHaveBeenCalled();
+});
