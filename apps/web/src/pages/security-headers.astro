@@ -1,0 +1,55 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+<Layout title="Free HTTP Security Header Checker" description="Paste one HTTPS response to find missing security headers, get practical fixes and copy a redacted JSON summary. No signup or uploads.">
+<section>
+  <div class="eyebrow">Free checker · Runs in your browser</div>
+  <h1>Check security headers</h1>
+  <p>Run this in a terminal with your own HTTPS address. Copy one response, including the HTTP status line. Remove cookies and private values first.</p>
+  <pre>curl -sSI https://example.com/</pre>
+  <p>Use the final page after redirects. This checks the headers you paste, not a live domain. HEAD responses can differ from what a browser receives.</p>
+  <label for="headers"><b>HTTPS response headers</b></label>
+  <textarea id="headers" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="HTTP/2 200"></textarea>
+  <div class="actions"><button class="button primary" id="check">Check headers</button><button class="button" id="clear">Clear</button></div>
+  <p id="notice" role="status"></p>
+  <div hidden id="result">
+    <h2 tabindex="-1"></h2><p id="next"></p><ul></ul>
+    <p>Presence only, not policy validation. A CSP frame-ancestors directive can replace X-Frame-Options.</p>
+    <details><summary>View redacted JSON</summary><pre tabindex="0"></pre></details>
+    <button id="copy" class="button">Copy JSON</button><span role="status"></span>
+  </div>
+  <hr/>
+  <h2>Want to check a domain directly?</h2>
+  <p>Use <a href="/tools/site_audit/">Site Audit via MCP</a> for live DNS, TLS, redirects and headers. Each call costs 5 sats. <a href="/connect/">Set up your agent</a>.</p>
+  <a href="/website-health/">Explore sample Website Health reports →</a>
+</section>
+</Layout>
+<style>
+section{max-width:740px;margin:3rem auto;overflow-wrap:anywhere}h1{font-size:clamp(2.3rem,6vw,4rem)}a{color:var(--accent)}textarea{display:block;width:100%;background:var(--panel);color:var(--text);border:1px solid var(--muted);border-radius:8px;padding:1rem;margin:.5rem 0;font:14px/1.5 monospace}button,summary{cursor:pointer;font-size:1rem}button{background:var(--panel)}.actions{margin-top:1rem}pre{white-space:pre-wrap}hr{margin:2rem 0;border:0;border-top:1px solid var(--line)}#result{padding:1rem;border-left:3px solid var(--accent);background:var(--code)}details{margin:1rem 0}
+</style>
+<script>
+import {analyze,fixes} from '../header-report';
+const input=document.querySelector('textarea')!;
+const result=document.querySelector<HTMLElement>('#result')!;
+const notice=document.querySelector('#notice')!;
+const json=result.querySelector('pre')!;
+const status=result.querySelector('span')!;
+function reset(){result.hidden=true;notice.textContent=status.textContent=json.textContent='';result.querySelector('details')!.open=false;}
+input.oninput=reset;
+document.querySelector('button#clear')!.addEventListener('click',()=>{input.value='';reset();input.focus()});
+window.addEventListener('pagehide',()=>{input.value='';reset()});
+document.querySelector('#check')!.addEventListener('click',()=>{
+ reset();const report=analyze(input.value);
+ if(!report){notice.textContent='Paste one HTTP response with its status line and headers only (up to 32,768 characters). Remove duplicate security fields.';return;}
+ input.value='';const title=result.querySelector('h2')!;
+ title.textContent=report.missing.length?`Missing protections: ${report.missing.length} of 6`:'All six presence checks passed';
+ result.querySelector('#next')!.textContent='First step: '+report.nextStep;
+ result.querySelector('ul')!.replaceChildren(...report.missing.map(name=>{const li=document.createElement('li');li.textContent=name+' — '+fixes.get(name);return li}));
+ json.textContent=JSON.stringify(report,null,2);result.hidden=false;title.focus();
+});
+result.querySelector('button')!.onclick=async()=>{
+ const text=json.textContent!;
+ try{await navigator.clipboard.writeText(text);if(text===json.textContent)status.textContent=' JSON copied.'}
+ catch{if(text!==json.textContent)return;result.querySelector('details')!.open=true;json.focus();window.getSelection()?.selectAllChildren(json);status.textContent=' Press Ctrl+C or ⌘C.'}
+};
+</script>
