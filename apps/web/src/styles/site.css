@@ -388,7 +388,7 @@ details {
 .next {
   text-align: center;
 }
-.next p {
+.block.next p {
   max-width: 550px;
   margin: 0 auto 26px;
 }
@@ -398,6 +398,7 @@ details {
   padding: 70px 0 0;
 }
 .paper h1 {
+  text-wrap: balance;
   font-size: clamp(36px, 5vw, 60px);
 }
 .paper .block {
@@ -412,6 +413,13 @@ details {
 }
 .paper p {
   margin: 0 0 18px;
+}
+.paper .mail-note {
+  margin: 14px 0 0;
+  font-size: 16px;
+}
+.paper .split p:last-child {
+  margin-bottom: 0;
 }
 .paper #request {
   scroll-margin: 20px;
@@ -465,7 +473,17 @@ footer {
     width: 100%;
     flex-direction: column;
     align-items: start;
+    gap: 4px;
     padding: 14px 0;
+  }
+  #links a:not(.button) {
+    display: block;
+    width: 100%;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #links .button {
+    margin-top: 12px;
   }
   #menu:not([hidden])[aria-expanded='false'] + nav {
     display: none;

@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Results from '../components/Results.astro';
+import Trust from '../components/Trust.astro';
 import Reviewer from '../components/Reviewer.astro';
 import Next from '../components/Next.astro';
 const examples = [
@@ -64,10 +65,11 @@ const faq = [
   <section class="block split band"><div><div class="eyebrow">Fictional sample report</div><h2>Three seats paid for.<br/>One delivered.</h2><a href="/sample-report/">Read the full assessment →</a></div>
     <div class="excerpt"><b>Finding 01 · Team invitations blocked</b><p><strong>Expected</strong> &nbsp; Owner plus two open seats.</p><p><strong>Observed</strong> &nbsp; Owner only. Invitations disabled.</p><p><strong>Retest</strong> &nbsp; Confirm both invitations work without another charge.</p></div>
   </section>
-  <section class="block split pricing" id="pricing"><div><div class="eyebrow">One-time Workflow Check</div><h2>$250 <small>USD</small></h2><p>We’ll confirm scope and scheduling before payment.</p><a class="button primary" href="/workflow-check/#request">Request a Workflow Check →</a></div>
+  <section class="block split pricing" id="pricing"><div><div class="eyebrow">One-time Workflow Check</div><h2>$250 <small>USD</small></h2><p>We’ll agree on scope, availability and a delivery date before you pay.</p><a class="button primary" href="/workflow-check/#request">Request a Workflow Check →</a></div>
     <div><ul>{['One business-critical customer workflow','One agreed failure scenario','Independent engineering review','Written assessment','Up to three actionable defect reports','One focused retest scheduled within seven days'].map(item=><li>{item}</li>)}</ul><a href="/workflow-check/">See full scope and exclusions →</a></div>
   </section>
   <Reviewer />
+  <Trust />
   <section class="block split"><div><div class="eyebrow">FAQ</div><h2>Common questions</h2><a href="/checklist/">Try the free prelaunch checklist →</a></div>
     <div>{faq.map(([q,a])=><details><summary>{q}</summary><p>{a}</p></details>)}</div>
   </section>
