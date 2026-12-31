@@ -1,0 +1,45 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Results from '../components/Results.astro';
+import Next from '../components/Next.astro';
+---
+<Layout title="Sample Workflow Assessment" description="Explore a fictional subscription checkout report with test results, reproduction steps and retest criteria for a missing-seat defect.">
+  <article class="paper report">
+    <div class="eyebrow">InvokeWorks · Fictional sample assessment</div>
+    <h1>Three seats paid for. One delivered.</h1>
+    <p class="intro">Fieldnote Studio · Team subscription checkout</p>
+    <button class="button primary no-print" onclick="window.print()">Print / Save PDF</button>
+    <h2>Executive summary</h2>
+    <p>The test payment succeeded and the Team plan activated. Only the owner received a seat. The buyer couldn’t invite either teammate despite paying for both seats.</p>
+    <h2>Scope &amp; test environment</h2>
+    <p>Fictional build 1.4.2 · Staging · Chrome on Windows · Account owner · Synthetic account and sandbox payments. The agreed exception was a repeated checkout submission.</p>
+    <h2>Test scenarios</h2>
+    <p>Purchase three seats once. Then reset the account and repeat the purchase, submitting twice before the confirmation appears. Each run produced exactly one successful test payment.</p>
+    <Results />
+    <section id="ticket">
+      <h2>Finding 01 · Missing team seats</h2>
+      <h3>Steps to reproduce</h3>
+      <ol><li>Sign in as a new account owner.</li><li>Select Team and set the quantity to three.</li><li>Complete checkout with a successful test payment.</li><li>Open Team settings and check seat capacity.</li><li>Try inviting two synthetic teammates.</li></ol>
+      <h3>Expected behavior</h3><p>One payment activates three seats in total. The owner occupies one, leaving two available for invitations.</p>
+      <h3>Observed behavior</h3><p>One payment activated Team with one total seat, already occupied. No seats remained and invitations were disabled.</p>
+      <h3>Business impact</h3><p>The paying team cannot start working together. The owner may try to buy the missing seats again.</p>
+      <h3>Recommended correction</h3><p>Compare the quantity on the paid order with the account limit and invitation rules. Ensure the account allows the purchased number of seats, including the owner. The cause hasn’t been verified.</p>
+      <h3>Retest acceptance criteria</h3><p>Confirm one payment, three seats and two vacancies after purchase. Send both invitations without another charge. Repeat checkout with a double submission and verify the same totals.</p>
+    </section>
+    <button class="button no-print" id="copy">Copy finding for your developer</button>
+    <p role="status" class="no-print"></p>
+    <h2>Limitations</h2><p>This fictional demonstration covers only the stated build, role, browser and paths. It excludes live charges, code review and broader release readiness.</p>
+  </article>
+  <Next />
+  <script>
+    document.querySelector<HTMLButtonElement>('#copy')!.onclick = async () => {
+      const status = document.querySelector('[role=status]')!;
+      try {
+        await navigator.clipboard.writeText('Fictional example · Fieldnote Studio 1.4.2 · Staging · Chrome on Windows\n' + document.querySelector<HTMLElement>('#ticket')!.innerText);
+        status.textContent = 'Fictional finding copied.';
+      } catch {
+        status.textContent = 'Select and copy the finding above. Clipboard access is unavailable.';
+      }
+    };
+  </script>
+</Layout>

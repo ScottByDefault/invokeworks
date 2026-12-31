@@ -1,22 +1,75 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import ToolCards from '../components/ToolCards.astro';
-import { auditInput, auditOutput } from '../content/site-audit';
+import Results from '../components/Results.astro';
+import Reviewer from '../components/Reviewer.astro';
+import Next from '../components/Next.astro';
+const examples = [
+  ['Access', 'A failed payment still unlocks premium features.', 'M4 11h16v10H4z M8 11V7a4 4 0 0 1 8 0 M12 15v2'],
+  ['Orders', 'A customer retries checkout and gets two orders.', 'M20 7H4l4-4 M4 17h16l-4 4 M20 7v5 M4 17v-5'],
+  ['Subscriptions', 'A canceled plan keeps working past its end date.', 'M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18 M10 13l4 5 M14 13l-4 5'],
+  ['Bookings', 'Two people book the last available appointment.', 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0 M12 6v6l4 2']
+];
+const steps = [
+  ['Define the workflow', 'Tell me what should happen at each step and provide an authorized test environment.'],
+  ['Independent verification', 'I check the agreed path and one failure scenario using synthetic test data.'],
+  ['Receive actionable findings', 'Get a written assessment with steps to reproduce any reported issues, then a focused retest after corrections.']
+];
+const faq = [
+  ['What is a Workflow Check?', 'An engineer follows one customer journey through your app, compares the outcome with your business rules and documents the results.'],
+  ['Who is this for?', 'Founders, independent developers and small teams preparing to launch or accept payments, especially those without a dedicated tester.'],
+  ['Do you need access to my source code?', 'Usually no. I need an authorized test build and a way to verify the outcome, such as a test order history. We’ll agree on access before payment.'],
+  ['Can you test an application built with AI?', 'Yes. You describe what your customer should experience, regardless of which tools you used to build it.'],
+  ['Do you fix the defects you find?', 'You or your developer make the changes. I provide reproduction steps and a recommended correction, then check the agreed fix.'],
+  ['What if no defects are found?', 'You still get a written record of what passed, the environment and the limits of the check. The price covers the review regardless of findings.'],
+  ['How is customer information handled?', 'We use synthetic records and authorized test access. Keep real customer data and credentials out of your inquiry. We’ll agree on any necessary access arrangements before testing.'],
+  ['Do you use AI during testing?', 'I lead the review and make the assessment. I may use AI tools where appropriate and authorized. Customer materials won’t be sent to AI services without your authorization.'],
+  ['When will my assessment be delivered?', 'We agree on a delivery date before payment. You receive a written report without needing to attend a meeting.'],
+  ['What does the retest include?', 'One repeat check of the agreed correction, scheduled within seven days of the initial report. It doesn’t cover new features or a full regression test.'],
+  ['Is this a security audit?', 'No. The check covers expected business behavior. It excludes penetration testing and security or compliance certification.'],
+  ['Does this guarantee my application is ready to launch?', 'No. A focused check can miss defects elsewhere or under different conditions. You retain responsibility for release decisions.']
+];
 ---
-<Layout title="Free Security Header Checker & MCP Site Audits" description="Check HTTPS response headers privately in your browser. Automate DNS, TLS, redirect and header checks with a 5-sat MCP site audit.">
-  <section class="hero">
-    <div class="eyebrow">Website diagnostics · Free browser tool</div>
-    <h1>Which security headers are missing?</h1>
-    <p>Paste your site’s HTTPS response headers to see what’s missing and what to fix first. Nothing is uploaded. No signup.</p>
-    <div class="actions"><a class="button primary" href="/security-headers/">Check headers free →</a><a class="button" href="/website-health/">Explore a sample report</a></div>
-    <p class="hero-note">Need live DNS, TLS and redirect checks? <a class="text-link" href="/tools/site_audit/">Run Site Audit via MCP · 5 sats</a></p>
+<Layout title="Independent Workflow Checks for AI-Built Apps" description="Have Scott French verify a critical customer workflow before launch. $250 includes a written assessment and one focused retest.">
+  <section class="opening">
+    <div>
+      <div class="eyebrow">Independent software verification</div>
+      <h1>You built it with AI.<br/>Will it work when<br/><em>customers pay?</em></h1>
+      <p class="intro">Independent software verification for founders preparing to launch. Have an experienced software engineer check your most important customer workflow before real money is involved.</p>
+      <div class="actions"><a class="button primary" href="/workflow-check/#request">Request a Workflow Check — $250</a><a class="button" href="/sample-report/">View Sample Assessment <span>↗</span></a></div>
+      <p class="note">Fixed price. Independent findings. One focused retest.</p>
+    </div>
+    <div class="art">
+      <svg class="traces" viewBox="0 0 850 600" fill="none" aria-hidden="true">
+        {Array.from({length:8},(_,i)=><path d={`M0 ${475+i*13} H90 Q120 ${475+i*13} 160 ${420+i*13} L665 ${70+i*13} Q695 ${40+i*13} 720 ${40+i*13} H850`} stroke="#93d4cb" />)}
+        {[0,3,6].map(i=><g fill="#fff" stroke="#37aa98" stroke-width="2"><circle cx={50+i*9} cy={475+i*13} r="5"/><circle cx={795-i*10} cy={40+i*13} r="5"/></g>)}
+      </svg>
+      <div class="sheet">
+        <div class="sheet-top"><svg width="24" height="26" viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 2h10l6 6v16H4z M14 2v7h6 M8 13h8 M8 18h6"/></svg> Workflow assessment</div>
+        <h2>Subscription checkout</h2>
+        <Results />
+        <div class="finding"><b>Finding</b> Customer paid for 3 seats but received only 1.</div>
+      </div>
+      <small>Illustrative example · Fictional assessment</small>
+    </div>
   </section>
-  <section class="featured-audit" aria-labelledby="featured-title">
-    <div class="feature-intro"><div><div class="eyebrow">Featured · Combined audit</div><h2 id="featured-title">One call. A useful site report.</h2><p>Ask your agent: “Audit https://example.com and tell me the most important issues.”</p></div><span class="price price-badge">5 SATS / CALL</span></div>
-    <div class="example-grid"><div><h3>Agent sends</h3><pre><code>{JSON.stringify(auditInput, null, 2)}</code></pre></div><div><h3>Agent receives</h3><pre><code>{JSON.stringify(auditOutput, null, 2)}</code></pre></div></div>
-    <p class="caption">Shortened, illustrative output. The score is an informational heuristic, not a formal security certification.</p>
-    <a class="text-link" href="/tools/site_audit/">See what Site Audit checks →</a>
+  <section class="block band">
+    <div class="eyebrow">Beyond checkout</div>
+    <h2>A success screen only tells part of the story.</h2>
+    <p class="intro">Your payment provider can confirm a charge while your app still has work to do. Here’s what to look for.</p>
+    <div class="columns">{examples.map(([name,copy,path])=><div><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d={path}/></svg><h3>{name}</h3>{copy}</div>)}</div>
   </section>
-  <section class="section"><div class="eyebrow">Simple integration</div><h2>Your agent brings the task.</h2><p class="lead">Connect over Streamable HTTP. LiveAuth authorizes and meters the accepted call; InvokeWorks returns structured results and billing metadata, including the receipt.</p><div class="endpoint"><span class="dot" aria-hidden="true"></span><span>https://mcp.invokeworks.dev/mcp</span></div><div class="actions"><a class="button" href="/connect/">Connect to InvokeWorks</a><a class="button" href="https://github.com/ScottByDefault/invokeworks">View on GitHub</a></div></section>
-  <section class="section"><div class="eyebrow">Tool catalog</div><h2>A complete audit, or a focused check.</h2><p class="lead">Choose Site Audit for one combined result. Use the individual tools when you only need a network primitive.</p><ToolCards /></section>
+  <section class="block" id="how-it-works"><div class="eyebrow">How it works</div><h2>From business rule to test result.</h2>
+    <div class="columns">{steps.map(([name,copy],i)=><div><b>0{i+1}</b><h3>{name}</h3>{copy}</div>)}</div>
+  </section>
+  <section class="block split band"><div><div class="eyebrow">Fictional sample report</div><h2>Three seats paid for.<br/>One delivered.</h2><a href="/sample-report/">Read the full assessment →</a></div>
+    <div class="excerpt"><b>Finding 01 · Team invitations blocked</b><p><strong>Expected</strong> &nbsp; Owner plus two open seats.</p><p><strong>Observed</strong> &nbsp; Owner only. Invitations disabled.</p><p><strong>Retest</strong> &nbsp; Confirm both invitations work without another charge.</p></div>
+  </section>
+  <section class="block split pricing" id="pricing"><div><div class="eyebrow">One-time Workflow Check</div><h2>$250 <small>USD</small></h2><p>We’ll confirm scope and scheduling before payment.</p><a class="button primary" href="/workflow-check/#request">Request a Workflow Check →</a></div>
+    <div><ul>{['One business-critical customer workflow','One agreed failure scenario','Independent engineering review','Written assessment','Up to three actionable defect reports','One focused retest scheduled within seven days'].map(item=><li>{item}</li>)}</ul><a href="/workflow-check/">See full scope and exclusions →</a></div>
+  </section>
+  <Reviewer />
+  <section class="block split"><div><div class="eyebrow">FAQ</div><h2>Common questions</h2><a href="/checklist/">Try the free prelaunch checklist →</a></div>
+    <div>{faq.map(([q,a])=><details><summary>{q}</summary><p>{a}</p></details>)}</div>
+  </section>
+  <Next />
 </Layout>
