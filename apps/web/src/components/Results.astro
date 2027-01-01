@@ -1,0 +1,5 @@
+<ul class="results">
+  {['Payment successful', 'Correct subscription created', 'Three purchased seats provisioned', 'Duplicate charge prevented'].map((label,i) =>
+    <li class:list={{fail:i===2}}><span aria-hidden="true">{i===2?'×':'✓'}</span>{label}<strong>{i===2?'FAIL':'PASS'}</strong></li>
+  )}
+</ul>

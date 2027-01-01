@@ -1,7 +1,14 @@
 ---
 import '../styles/global.css';
-interface Props { title: string; description?: string; }
-const { title, description = 'Paid MCP tools for AI agents. Run a combined site audit for 5 sats, authenticated and metered by LiveAuth.' } = Astro.props;
+import '../styles/site.css';
+interface Props { title: string; description: string; }
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname.replace(/\/?$/, '/'), Astro.site);
+const links = [
+  ['How it works', '/#how-it-works'], ['Workflow Check', '/workflow-check/'],
+  ['Sample Report', '/sample-report/'], ['Free Checklist', '/checklist/'],
+  ['About', '/about/'], ['Developer Tools', '/tools/']
+];
 ---
 <!doctype html>
 <html lang="en">
@@ -9,15 +16,44 @@ const { title, description = 'Paid MCP tools for AI agents. Run a combined site 
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#0b0e11" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/iw.svg" />
+    <meta property="og:title" content={title + ' · InvokeWorks'} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content={new URL('/share.png', Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>{title} · InvokeWorks</title>
   </head>
   <body>
     <header>
-      <a class="brand" href="/" aria-label="InvokeWorks home"><span class="mark">IW</span> InvokeWorks</a>
-      <nav aria-label="Main navigation"><a href="/security-headers/">Free checker</a><a href="/tools/">Tools</a><a href="/connect/">Connect</a><a href="/about/">About</a><a href="/open-source/">GitHub</a></nav>
+      <a class="brand" href="/" aria-label="InvokeWorks home"><img src="/iw.svg" width="36" height="36" alt="" />InvokeWorks</a>
+      <button id="menu" hidden aria-expanded="false" aria-controls="links">Menu ☰</button>
+      <nav id="links" aria-label="Main navigation">
+        {links.map(([text, url]) => <a href={url} aria-current={url === canonical.pathname ? 'page' : undefined}>{text}</a>)}
+        <a class="button primary" href="/workflow-check/#request">Request a Check →</a>
+      </nav>
     </header>
-    <main><slot /></main>
-    <footer><span>InvokeWorks · Open source under MIT</span><span>Authentication and usage metering powered by <a href="https://liveauth.app">LiveAuth</a>.</span></footer>
+    <div class="frame"><main><slot /></main></div>
+    <footer>
+      <div><b>InvokeWorks</b><br/>Independent software verification<br/><a href="/about/">About Scott French</a></div>
+      <div><a href="/workflow-check/">Workflow Check</a><br/><a href="/sample-report/">Sample report</a><br/><a href="/checklist/">Free checklist</a></div>
+      <div><a href="/tools/">Developer tools</a><br/><a href="/security-headers/">Free security header checker</a><br/><a href="/website-health/">Website health</a></div>
+      <div><a href="/connect/">Connect via MCP</a><br/><a href="/open-source/">Open source · MIT</a><br/>MCP metering by <a href="https://liveauth.app">LiveAuth</a></div>
+    </footer>
+    <script>
+      const menu = document.querySelector<HTMLButtonElement>('#menu')!;
+      menu.hidden = false;
+      const toggle = (open: boolean) => menu.setAttribute('aria-expanded', String(open));
+      menu.onclick = () => toggle(menu.getAttribute('aria-expanded') !== 'true');
+      document.querySelector('nav')!.onclick = () => toggle(false);
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+          toggle(false);
+          menu.focus();
+        }
+      });
+    </script>
   </body>
 </html>

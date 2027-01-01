@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
+    "build:commercial": "node scripts/validate-inquiry.mjs && pnpm --filter @invokeworks/web... build && node scripts/validate-inquiry.mjs --artifact",
     "dev": "pnpm --filter @invokeworks/server dev",
     "dev:web": "pnpm --filter @invokeworks/web dev",
     "lint": "eslint . && prettier --check .",

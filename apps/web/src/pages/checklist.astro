@@ -1,0 +1,61 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Next from '../components/Next.astro';
+const items = [
+  ['Payment and fulfillment','Buy one item with a successful test payment.','One paid order delivers the item or unlocks access once.','A receipt alone can hide a missing purchase.'],
+  ['Failed payments','Use a declined test payment.','Show a clear retry option and withhold paid benefits.','Buyers need to know whether they owe money.'],
+  ['Duplicate submissions','Click Pay twice on a slow connection.','Create only one charge and one order.','A second click should never cost extra.'],
+  ['Interrupted checkout','Close the tab after submitting and sign back in.','Show the final order status or a pending state while it settles.','An uncertain buyer may pay again.'],
+  ['Partial fulfillment','Simulate one unavailable item in a bundle.','Identify missing items and apply your retry or refund policy.','Marking everything delivered hides unfinished work.'],
+  ['Upgrades','Switch to a higher plan mid-cycle.','Apply the promised price adjustment and features on the agreed date.','Billing and access should change together.'],
+  ['Downgrades','Reduce the plan while above the new limit.','Follow the published timing and data retention rules.','A lower limit can strand customer work.'],
+  ['Cancellation and expiration','Cancel and advance the test clock past the end date.','Stop renewal and remove benefits at the promised time.','Early lockouts waste paid time.'],
+  ['Refunds','Issue a sandbox refund and reopen the order.','Show the correct refunded amount and adjust access per policy.','Support needs a reliable record of what was returned.'],
+  ['Trial expiration','End a trial with and without a saved test payment method.','Apply your stated conversion rules and charge only with consent.','Unexpected charges undermine trust.'],
+  ['Purchased quantities','Buy three seats, including the owner.','Verify one occupied seat and two usable invitations.','Team buyers need the full quantity they paid for.'],
+  ['Emails and receipts','Inspect the test inbox after checkout.','Check recipient, amount, currency, order reference and access links.','A wrong receipt makes reconciliation difficult.'],
+  ['Booking availability','Try booking the final slot from two accounts at once.','Only one booking succeeds and the other buyer avoids a charge.','A single slot cannot serve both buyers.'],
+  ['Temporary failures','Delay a test payment notification, then replay it.','The order recovers and delivers exactly once.','Routine retries can create duplicate deliveries.'],
+  ['Record consistency','Compare the test payment history with your order list.','Match references, totals, currencies and final statuses for each order.','Discrepancies complicate support and bookkeeping.']
+];
+---
+<Layout title="15 Prelaunch Payment Tests for AI-Built Apps" description="Check payment failures, retries, refunds, bookings and access with a free interactive checklist. Print or save your progress without signing up.">
+  <article class="paper checklist">
+    <div class="eyebrow">InvokeWorks · Free prelaunch checklist</div>
+    <h1>15 Things to Test Before Accepting Your First Payment in an AI-Built Application</h1>
+    <p>Use a test environment, simulated payments and synthetic records. Adapt each expected result to your published business rules. Tick the checks you’ve completed.</p>
+    <p class="no-print">Progress stays in this browser when local storage is available.</p>
+    <div class="bar"><output aria-live="polite">0 of 15 complete</output><progress value="0" max={items.length} aria-label="Checks complete"></progress>
+      <button class="button no-print" id="reset">Reset</button><button class="button primary no-print" onclick="window.print()">Print / Save PDF</button></div>
+    {items.map(([title,test,expected,why],i)=><section>
+      <h2><label><input type="checkbox" /> {i+1}. {title}</label></h2>
+      <p>{test}</p><p><b>Expected</b> — {expected}</p><p><b>Why it matters</b> — {why}</p>
+    </section>)}
+  </article>
+  <Next />
+  <script>
+    const key = 'iw-prelaunch-v1';
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('.checklist input')];
+    const update = () => {
+      const count = boxes.filter(box => box.checked).length;
+      document.querySelector('output')!.textContent = count + ' of ' + boxes.length + ' complete';
+      document.querySelector('progress')!.value = count;
+    };
+    const save = () => {
+      update();
+      try { localStorage.setItem(key, boxes.map(box => Number(box.checked)).join('')); }
+      catch { /* Session-only when storage is blocked. */ }
+    };
+    let saved = '';
+    try { saved = localStorage.getItem(key) || ''; } catch { /* Optional storage. */ }
+    boxes.forEach((box,index) => {
+      box.checked = saved[index] === '1';
+      box.onchange = save;
+    });
+    update();
+    document.querySelector<HTMLButtonElement>('#reset')!.onclick = () => {
+      boxes.forEach(box => box.checked = false);
+      save();
+    };
+  </script>
+</Layout>

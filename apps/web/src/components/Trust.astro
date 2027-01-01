@@ -1,0 +1,50 @@
+<section class="trust" aria-labelledby="trust-title">
+  <div class="eyebrow">How your app is tested</div>
+  <h2 id="trust-title">A human review in a test environment.</h2>
+  <div class="trust-grid">
+    <div>
+      <h3>Separate from production</h3>
+      <p>No production access required. I use only synthetic test data and never make real financial transactions.</p>
+    </div>
+    <div>
+      <h3>You control AI use</h3>
+      <p>I’m Scott French, the engineer leading your review. I won’t submit your materials to AI services without your authorization.</p>
+    </div>
+    <div>
+      <h3>One-time commitment</h3>
+      <p>You pay $250 USD once for the agreed check and a focused retest. There’s no subscription or recurring commitment.</p>
+    </div>
+  </div>
+</section>
+<style>
+  .trust {
+    background: #edf8f6;
+    box-shadow: 0 0 0 100vmax #edf8f6;
+    clip-path: inset(0 -100vmax);
+    padding: clamp(40px, 5vw, 64px) 0;
+  }
+  .trust-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4%;
+    margin-top: 32px;
+  }
+  .trust-grid > div {
+    border-left: 2px solid #62b6a9;
+    padding-left: 18px;
+  }
+  .trust-grid h3 {
+    margin-top: 0;
+    font-size: 19px;
+  }
+  .trust-grid p {
+    margin: 0;
+    font-size: 16px;
+  }
+  @media (max-width: 850px) {
+    .trust-grid {
+      grid-template-columns: 1fr;
+      gap: 24px;
+    }
+  }
+</style>

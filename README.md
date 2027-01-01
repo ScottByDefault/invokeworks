@@ -224,6 +224,8 @@ docker run --rm -p 3000:3000 --env-file .env invokeworks-mcp
 
 Route `mcp.invokeworks.dev` to port 3000 and preserve `Authorization`, `MCP-Protocol-Version`, `Accept`, and `X-Request-Id`. Serve `apps/web/dist` statically for `invokeworks.dev`. No hosting provider is assumed.
 
+For the commercial website, follow the [static release checks](docs/workflow-check.md) and run `pnpm build:commercial` before publishing `apps/web/dist`.
+
 ## Glama and stdio runners
 
 The HTTP entry point remains `apps/server/dist/index.js`. For Glama's local

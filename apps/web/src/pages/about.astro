@@ -1,4 +1,17 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import Reviewer from '../components/Reviewer.astro';
+import Next from '../components/Next.astro';
 ---
-<Layout title="About"><section class="section"><div class="eyebrow">About</div><h1>Agent utilities, in public.</h1><p class="lead">InvokeWorks exists to make small, broadly useful capabilities available through a clean MCP interface. The implementation is open, the prices are visible, and transport, billing, and tool logic stay deliberately separate.</p><h2>Principles</h2><p>Secure defaults. Structured results. Minimal dependencies. No InvokeWorks accounts, wallet, or proprietary agent framework.</p></section></Layout>
+<Layout title="About Scott French" description="Meet Scott French, the engineer behind InvokeWorks and its independent checks for founders launching AI-built software.">
+  <div class="paper">
+    <div class="eyebrow">About InvokeWorks</div>
+    <h1>Independent eyes on your launch.</h1>
+    <p class="intro">When you’ve built an app yourself, you know exactly how to use it. A fresh reviewer can try the paths you might skip, then check the records behind the result.</p>
+    <Reviewer />
+    <h2>How I work</h2>
+    <p>I agree on the business rules with you first. I use synthetic data in a test environment you authorize and explain what I could and couldn’t verify. I may use AI tools where appropriate and authorized. I won’t submit customer materials to AI services without your permission.</p>
+    <p>I also maintain <a href="/tools/">open-source developer tools</a> for automated website diagnostics. These are separate from my hands-on Workflow Check.</p>
+    <Next />
+  </div>
+</Layout>

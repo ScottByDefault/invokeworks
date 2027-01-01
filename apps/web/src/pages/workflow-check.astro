@@ -1,0 +1,43 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Trust from '../components/Trust.astro';
+import { inquiryAddress } from '../inquiry.mjs';
+const email = inquiryAddress(import.meta.env.PUBLIC_WORKFLOW_EMAIL);
+const draft = 'Name:\nBusiness email:\nApplication or company:\nPublic website (optional):\nWorkflow and expected outcome:\nPreferred testing dates:\n\nPlease omit credentials and confidential information.';
+const mail = email
+  ? 'mailto:' + email + '?subject=Workflow%20Check%20inquiry&body=' + encodeURIComponent(draft) : null;
+---
+<Layout title="Workflow Check — $250 USD" description="Review the scope, test access, scheduling and deliverables for a one-time independent Workflow Check. Request a review before paying.">
+  <script type="application/ld+json" is:inline>{"@context":"https://schema.org","@type":"Service","name":"Workflow Check","provider":{"@type":"Person","name":"Scott French"},"offers":{"@type":"Offer","price":"250","priceCurrency":"USD","url":"https://invokeworks.dev/workflow-check/"}}</script>
+  <div class="paper">
+    <div class="eyebrow">Independent verification · $250 USD</div>
+    <h1>Workflow Check</h1>
+    <p class="intro">Pick one promise your app makes to a customer. I’ll check whether it holds up when things go as planned and when one thing goes wrong.</p>
+    <div class="actions"><a class="button primary" href="#request">Request a Workflow Check →</a><a class="button" href="/sample-report/">View sample assessment</a></div>
+    <Trust />
+    <section class="block split"><h2>What’s covered</h2><div>
+      <p>One named application build in one authorized staging or test environment. We agree on one user role, one browser and a workflow of up to five steps.</p>
+      <p>We’ll choose one failure scenario, such as retrying checkout after a delay. I compare both paths with the business rules you provide.</p>
+    </div></section>
+    <section class="block split"><h2>What you receive</h2><div>
+      <p>A written assessment with expected and observed results, limitations and up to three actionable defect reports in total. Each reported issue includes reproduction steps, business impact and a recommended correction.</p>
+      <p>One focused retest of the agreed correction is scheduled within seven days of the initial report.</p>
+    </div></section>
+    <section class="block split"><h2>What I’ll need</h2><div>
+      <p>After we agree on scope, provide authorized staging access, synthetic test data, expected behavior, setup instructions and reset steps where needed. Please be available to clarify questions.</p>
+    </div></section>
+    <section class="block split"><h2>Payment &amp; timing</h2><div>
+      <p>Before you pay, we’ll agree on the scope, confirm availability and choose a delivery date. You’ll then prepay $250 USD.</p>
+      <p>I’ll send your written assessment on the agreed date. You can review it with your team without scheduling a meeting.</p>
+    </div></section>
+    <section class="block split"><h2>Limits of the check</h2><div>
+      <p>Development, defect repair, comprehensive code review, penetration testing, security or compliance certification, production changes and real financial transactions are excluded.</p>
+      <p>This focused review cannot test the entire app, guarantee defect detection or establish production readiness. You decide whether to release.</p>
+    </div></section>
+    <section class="block band" id="request"><div class="eyebrow">Start an inquiry</div><h2>Request a Workflow Check</h2>
+      <p>Include your name, business email, app or company name, optional public URL, preferred dates and a short description of the workflow and expected result.</p>
+      <p><strong>Please leave out passwords, credentials, API keys, tokens, card details and confidential customer information.</strong></p>
+      {mail ? <><a class="button primary" href={mail}>Open email draft →</a><p class="mail-note">Review and send in your email app, or write directly to {email}.</p></> : <p class="finding">Email inquiries are currently unavailable. You can still <a href="/checklist/">use the free checklist</a>.</p>}
+    </section>
+  </div>
+</Layout>
